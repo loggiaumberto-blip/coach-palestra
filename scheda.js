@@ -25,7 +25,7 @@ const SCHEDA = {
       esercizi: ['squat', 'panca30', 'dips', 'affondi', 'legext', 'polpacci', 'addomeA']
     },
     B: {
-      nome: 'Tirata + femorali',
+      nome: 'Tirata + petto',
       mobilita: [
         'Vogatore o cyclette 10 minuti',
         'Gatto-mucca a quattro zampe ×8',
@@ -34,7 +34,7 @@ const SCHEDA = {
         'Apertura toracica a terra (libro che si apre) ×8 per lato',
         'Appeso alla sbarra 20", spalle attive'
       ],
-      esercizi: ['trapbar', 'rematore', 'rumeni', 'trazioni', 'trx', 'legcurl', 'addomeB']
+      esercizi: ['trapbar', 'rematore', 'trazioni', 'trx', 'pancamanubri', 'croci', 'legcurl', 'addomeB']
     },
     C: {
       nome: 'Spalle + braccia',
@@ -46,7 +46,7 @@ const SCHEDA = {
         'Wall slide: schiena al muro, braccia a W che salgono a Y ×10',
         'Piegamenti sulle braccia facili ×8'
       ],
-      esercizi: ['military', 'shoulderpress', 'alzate', 'chinup', 'pushdown', 'superset']
+      esercizi: ['military', 'shoulderpress', 'facepull', 'chinup', 'pushdown', 'curlez', 'frenchez']
     }
   },
 
@@ -393,17 +393,83 @@ const SCHEDA = {
       }
     },
 
+    pancamanubri: {
+      nome: 'Panca piana manubri', tipo: 'kg', attrezzo: 'manubri',
+      serie: 3, ripMin: 8, ripMax: 10, recupero: 90, nuovo: 'più petto, al posto degli stacchi rumeni',
+      partenza: null, incremento: 2, passo: 1, inizio: 10, unita: 'kg per manubrio',
+      tecnica: {
+        muscoli: "Petto, tricipiti, spalla anteriore.",
+        prepara: ["Panca piana, manubri sulle cosce.", "Sdraiati portandoli su con una spinta delle ginocchia.", "Scapole strette e basse, piedi ben piantati."],
+        esegui: ["Scendi in 2\" con i gomiti a circa 45° dal busto.", "Fermati quando senti allungare il petto.", "Spingi su senza sbattere i manubri."],
+        errori: ["Gomiti larghi a T.", "Sedere che si stacca dalla panca.", "Inarcare la schiena bassa per finire la serie."],
+        respiro: "Inspira scendendo, espira spingendo.",
+        consiglio: "Prima volta: scegli un peso con cui fai 10 ripetizioni e ne avresti ancora 2."
+      }
+    },
+    croci: {
+      nome: 'Croci su panca con manubri', tipo: 'kg', attrezzo: 'manubri',
+      serie: 3, ripMin: 10, ripMax: 12, recupero: 60, nuovo: 'più petto',
+      partenza: null, incremento: 1, passo: 1, inizio: 5, unita: 'kg per manubrio',
+      tecnica: {
+        muscoli: "Petto.",
+        prepara: ["Sdraiato su panca piana, manubri sopra il petto, palmi che si guardano.", "Gomiti leggermente piegati e fermi così per tutta la serie.", "Scapole strette e basse."],
+        esegui: ["Apri le braccia in 3\", come per abbracciare un albero.", "Fermati quando i gomiti sono circa all’altezza della panca.", "Richiudi stringendo il petto, seguendo lo stesso arco."],
+        errori: ["Scendere troppo: carica la spalla, non il petto.", "Piegare e distendere i gomiti (diventa una panca).", "Usare troppo peso."],
+        respiro: "Inspira aprendo, espira chiudendo.",
+        consiglio: "Peso leggero: qui conta sentire il petto che si allunga, non il numero sul manubrio."
+      }
+    },
+
     /* ---------------- GIORNO C ---------------- */
+    facepull: {
+      nome: 'Face pull al cavo', tipo: 'kg', attrezzo: 'cavo',
+      serie: 3, ripMin: 12, ripMax: 15, recupero: 60, nuovo: 'al posto delle alzate laterali',
+      partenza: null, incremento: 2.5, passo: 2.5, inizio: 10,
+      tecnica: {
+        muscoli: "Spalla posteriore e parte alta della schiena.",
+        prepara: ["Cavo all’altezza del viso, con la corda.", "Un passo indietro, un piede avanti e uno dietro per stare stabile.", "Addome e glutei stretti, ginocchia morbide."],
+        esegui: ["Tira la corda verso il viso aprendo le mani ai lati delle orecchie.", "Gomiti alti e indietro, stringi le scapole per 1\".", "Torna avanti lento, in 2–3\"."],
+        errori: ["Inarcare la schiena o buttarsi indietro per tirare.", "Gomiti che cadono in basso.", "Troppo peso."],
+        respiro: "Espira tirando, inspira tornando.",
+        consiglio: "Se il busto si muove, il peso è troppo: scendi di un gradino."
+      }
+    },
+    curlez: {
+      nome: 'Curl con sbarra a zig zag', tipo: 'kg', attrezzo: 'bilanciere', carico: 'ez',
+      serie: 3, ripMin: 10, ripMax: 12, recupero: 60,
+      partenza: null, incremento: 1.5, passo: 1.5, inizio: 14, unita: 'kg totali',
+      tecnica: {
+        muscoli: "Bicipiti.",
+        prepara: ["Impugna la sbarra sulle parti inclinate, polsi comodi.", "Gomiti fermi: ai fianchi, o appoggiati se usi la panca per il curl."],
+        esegui: ["Porta su la sbarra senza muovere i gomiti.", "Scendi lento in 2–3\", fin quasi a braccia tese."],
+        errori: ["Oscillare con la schiena.", "Lasciar cadere la sbarra in basso."],
+        respiro: "Espira nello sforzo, inspira nel ritorno.",
+        consiglio: "Il peso che segni è il totale: sbarra più dischi."
+      }
+    },
+    frenchez: {
+      nome: 'French press con sbarra a zig zag', tipo: 'kg', attrezzo: 'bilanciere', carico: 'ez',
+      serie: 3, ripMin: 10, ripMax: 12, recupero: 60,
+      partenza: null, incremento: 1.5, passo: 1.5, inizio: 14, unita: 'kg totali',
+      tecnica: {
+        muscoli: "Tricipiti.",
+        prepara: ["Sdraiato sulla panca, sbarra sopra il petto a braccia tese.", "Mani strette, sulle parti inclinate."],
+        esegui: ["Piega solo i gomiti e porta la sbarra verso la fronte.", "Distendi le braccia senza muovere le spalle."],
+        errori: ["Gomiti che si aprono verso l’esterno.", "Muovere le spalle."],
+        respiro: "Espira nello sforzo, inspira nel ritorno.",
+        consiglio: "Il peso che segni è il totale: sbarra più dischi."
+      }
+    },
     military: {
-      nome: 'Military press', tipo: 'kg', attrezzo: 'bilanciere', carico: 'bilanciere',
+      nome: 'Military press', tipo: 'kg', attrezzo: 'bilanciere', carico: 'corto',
       serie: 4, ripMin: 6, ripMax: 6, recupero: 90,
-      partenza: { min: 10, max: 10 }, partenzaNota: 'circa', prima: 'era 15–10 kg', incremento: 2.5, passo: 2.5, avvicinamento: true,
+      partenza: { min: 18, max: 18 }, prima: 'bilanciere da 13 + 2,5 per lato', incremento: 1.5, passo: 1.5, avvicinamento: true, unita: 'kg totali',
       tecnica: {
         muscoli: 'Spalle (soprattutto anteriori), tricipiti, parte alta del petto.',
         prepara: [
           'In piedi, bilanciere appoggiato davanti sulle spalle, mani poco più larghe delle spalle.',
           'Gomiti un po\' avanti rispetto al bilanciere.',
-          'Glutei e addome stretti: il corpo è un blocco unico.'
+          'Stringi forte glutei e addome, costole basse: il corpo è un blocco unico.'
         ],
         esegui: [
           'Spingi in verticale; quando il bilanciere passa la fronte, porta la testa un po\' avanti «sotto» la sbarra.',
@@ -416,7 +482,7 @@ const SCHEDA = {
           'Aiutarsi con le gambe (diventa una spinta).'
         ],
         respiro: 'Aria dentro e trattieni in basso, espira in alto.',
-        consiglio: 'Se la schiena si inarca, il peso è troppo: scendi di 2,5 kg.'
+        consiglio: 'Se la schiena si inarca, il peso è troppo: scendi di un gradino. Un piede avanti e uno dietro aiuta a non inarcarsi.'
       }
     },
     shoulderpress: {

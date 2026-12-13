@@ -2,11 +2,11 @@
    Tutto resta sul telefono (localStorage), funziona offline. */
 'use strict';
 
-const VERSIONE_APP = '2.1.0';
+const VERSIONE_APP = '2.2.0';
 const CHIAVE = 'cp-dati';
 const IMP_DEFAULT = {
   elastici: ['Molto spesso', 'Spesso', 'Medio', 'Sottile', 'Senza elastico'],
-  bilanciere: 20, trapbar: 25,
+  bilanciere: 20, trapbar: 25, bilanciereCorto: 13, bilanciereEz: 9,
   saltoBilanciere: 5, saltoMacchina: 5,
   suono: true, vibrazione: true, voce: false
 };
@@ -78,7 +78,30 @@ function passoDi(s) {
   if (s.attrezzo === 'macchina' || s.attrezzo === 'cavo') return +imp().saltoMacchina || s.passo;
   return s.passo;
 }
-function pesoBarra(s) { return s.carico === 'trapbar' ? +imp().trapbar : s.carico === 'bilanciere' ? +imp().bilanciere : 0; }
+const BARRE = { bilanciere: ['bilanciere', 'bilanciere'], trapbar: ['trapbar', 'trap bar'], corto: ['bilanciereCorto', 'bilanciere'], ez: ['bilanciereEz', 'sbarra a zig zag'] };
+function pesoBarra(s) { return BARRE[s.carico] ? +imp()[BARRE[s.carico][0]] : 0; }
+/* Bilancieri piccoli: tutti i pesi totali che si possono davvero montare, con i dischi da mettere per lato */
+function scalaDi(s) {
+  if (s.carico !== 'corto' && s.carico !== 'ez') return null;
+  const barra = pesoBarra(s), m = new Map();
+  for (let a = 0; a <= 4; a++) for (let b = 0; b <= 1; b++) for (let c = 0; c <= 1; c++) {
+    const kg = Math.round((barra + 2 * (a * 5 + b * 2.5 + c * 1.75)) * 100) / 100;
+    const d = [...Array(a).fill(5), ...Array(b).fill(2.5), ...Array(c).fill(1.75)];
+    if (!m.has(kg) || m.get(kg).length > d.length) m.set(kg, d);
+  }
+  return [...m].map(([kg, d]) => ({ kg, d })).sort((x, y) => x.kg - y.kg);
+}
+/* Il peso subito sopra (dir 1) o subito sotto (dir -1) */
+function pesoAccanto(s, kg, dir) {
+  const sc = scalaDi(s);
+  if (!sc) return Math.max(0, Math.round((kg + dir * passoDi(s)) * 100) / 100);
+  const x = dir > 0 ? sc.find(p => p.kg > kg + 0.01) : sc.filter(p => p.kg < kg - 0.01).pop();
+  return x ? x.kg : kg;
+}
+function pesoMontabile(s, kg) {
+  const sc = scalaDi(s);
+  return sc ? sc.reduce((m, p) => Math.abs(p.kg - kg) < Math.abs(m.kg - kg) ? p : m).kg : arrot(kg, passoDi(s));
+}
 
 /* ================= STORICO E PROGRESSIONE ================= */
 function storiaDi(id, storico = dati.storico) {
@@ -110,6 +133,7 @@ function valuta(rif, s) {
 }
 /* Un «passo» di peso: manubri 1–2 kg, bilancieri e macchine come da scheda */
 function passoPeso(s, kg, dir) {
+  if (scalaDi(s)) return Math.abs(pesoAccanto(s, kg, dir) - kg);
   if (s.attrezzo === 'manubri') return (dir > 0 ? kg >= 10 : kg > 10) ? 2 : 1;
   return passoDi(s) || 2.5;
 }
@@ -125,9 +149,10 @@ function calibra(id) {
     const e1 = x.kg * (1 + (x.rip + rir) / 30);                       // forza stimata
     const obiettivo = e1 / (1 + (s.ripMax + (primeSettimane() ? 2.5 : 2)) / 30);
     const tondo = s.attrezzo === 'manubri' ? (obiettivo >= 4 ? 1 : 0.5) : passoDi(s);
-    let k = Math.max(0, Math.round(obiettivo / tondo) * tondo);
+    let k = Math.max(0, scalaDi(s) ? pesoMontabile(s, obiettivo) : Math.round(obiettivo / tondo) * tondo);
     const passo = passoPeso(s, x.kg, Math.sign(k - x.kg) || 1);
     k = Math.min(x.kg + 3 * passo, Math.max(x.kg - 3 * passo, k));
+    if (scalaDi(s)) k = pesoMontabile(s, k);
     if (Math.abs(k - x.kg) < passo * 0.75) return { ok: true, testo: 'Peso giusto: tienilo così ✓' };
     // se le ripetizioni le hai fatte tutte, non si scende: al limite va bene
     if (k < x.kg && x.rip >= s.ripMin) return { ok: true, testo: 'Al limite ma le hai fatte tutte: tieni questo peso ✓' };
@@ -224,7 +249,11 @@ function obiettivoTxt(id, sg) {
 }
 function dischi(kg, s) {
   if (!s.carico) return '';
-  const barra = pesoBarra(s);
+  const barra = pesoBarra(s), sc = scalaDi(s);
+  if (sc) {
+    const p = sc.find(x => Math.abs(x.kg - kg) < 0.01), nome = `${BARRE[s.carico][1]} ${fk(barra)}`;
+    return !p ? '' : p.d.length ? `per lato ${p.d.map(fk).join(' + ')} (${nome})` : `solo ${nome}`;
+  }
   let lato = (kg - barra) / 2;
   if (lato <= 0) return '';
   const minimo = (+imp().saltoBilanciere || 2.5) / 2 - 0.001;
@@ -236,7 +265,7 @@ function dischi(kg, s) {
 function avvicinamento(kg, s) {
   const barra = pesoBarra(s);
   if (kg - barra < 10) return `1 serie leggera ×8 prima di partire.`;
-  const passi = [[barra, 8], [arrot(kg * 0.5, passoDi(s)), 5], [arrot(kg * 0.75, passoDi(s)), 3]]
+  const passi = [[barra, 8], [pesoMontabile(s, kg * 0.5), 5], [pesoMontabile(s, kg * 0.75), 3]]
     .filter(([k], i, a) => k >= barra && k < kg && (i === 0 || k > a[i - 1][0]));
   return passi.map(([k, r]) => `${fk(k)} kg ×${r}`).join(' · ');
 }
@@ -879,7 +908,9 @@ function vImpostazioni() {
       ${i.elastici.map((b, k) => `<div class="campo"><span class="tenue">${k + 1}</span><input type="text" class="largo" data-imp-elastico="${k}" value="${esc(b)}"></div>`).join('')}</div>
     <div class="carta"><h2>Bilancieri</h2><div class="tenue piccolo">Servono per dirti quanti dischi mettere per lato. Metti 0 se il peso che segni è solo quello dei dischi.</div>
       <div class="campo"><span>Bilanciere olimpico (kg)</span><input type="number" inputmode="decimal" data-imp="bilanciere" value="${i.bilanciere}"></div>
-      <div class="campo"><span>Trap bar (kg)</span><input type="number" inputmode="decimal" data-imp="trapbar" value="${i.trapbar}"></div></div>
+      <div class="campo"><span>Trap bar (kg)</span><input type="number" inputmode="decimal" data-imp="trapbar" value="${i.trapbar}"></div>
+      <div class="campo"><span>Bilanciere del military press (kg)<br><span class="tenue piccolo">dischi da 5 · 2,5 · 1,75</span></span><input type="number" inputmode="decimal" data-imp="bilanciereCorto" value="${i.bilanciereCorto}"></div>
+      <div class="campo"><span>Sbarra a zig zag, curl e French (kg)<br><span class="tenue piccolo">dischi da 5 · 2,5 · 1,75</span></span><input type="number" inputmode="decimal" data-imp="bilanciereEz" value="${i.bilanciereEz}"></div></div>
     <div class="carta"><h2>Salti di peso</h2><div class="tenue piccolo">Il salto più piccolo che puoi fare nella tua palestra. Bilanciere: 2 × il disco più piccolo (dischi da 2,5 → 5 kg). Macchine e cavi: di quanto sale il pacco pesi. I manubri vanno da 1 a 2 kg.</div>
       <div class="campo"><span>Bilanciere e trap bar (kg)</span><input type="number" inputmode="decimal" data-imp="saltoBilanciere" value="${i.saltoBilanciere}"></div>
       <div class="campo"><span>Macchine e cavi (kg)</span><input type="number" inputmode="decimal" data-imp="saltoMacchina" value="${i.saltoMacchina}"></div></div>
@@ -1029,13 +1060,13 @@ const AZ = {
   'risc-fine'() { const se = S(); se.fase = 'esercizio'; se.idx = se.ordine.findIndex(id => se.es[id].stato === 'da fare'); if (se.idx < 0) se.idx = 0; salva(); render(); window.scrollTo(0, 0); },
   passo(d) {
     const se = S(), id = idAttuale(), s = spec(idEff(id)), inp = inputDi(id), dir = +d.d;
-    if (d.c === 'kg') inp.kg = Math.max(0, Math.round((inp.kg + dir * passoDi(s)) * 100) / 100);
+    if (d.c === 'kg') inp.kg = pesoAccanto(s, inp.kg, dir);
     else if (d.c === 'rip') inp.rip = Math.max(0, inp.rip + dir);
     else if (d.c.startsWith('pkg')) { const i = +d.c.slice(3); inp.parti[i].kg = Math.max(0, Math.round((inp.parti[i].kg + dir * s.parti[i].passo) * 100) / 100); }
     else if (d.c.startsWith('prip')) { const i = +d.c.slice(4); inp.parti[i].rip = Math.max(0, inp.parti[i].rip + dir); }
     else if (d.c === 'mkg' || d.c === 'mrip') { // modifica serie
       const x = se.es[id].serie[modifica.i];
-      if (d.c === 'mkg') x.kg = Math.max(0, Math.round((x.kg + dir * passoDi(s)) * 100) / 100); else x.rip = Math.max(0, x.rip + dir);
+      if (d.c === 'mkg') x.kg = pesoAccanto(s, x.kg, dir); else x.rip = Math.max(0, x.rip + dir);
       salva(); AZ['modifica-serie']({ i: modifica.i }); render(); return;
     }
     salva(); render();
@@ -1285,6 +1316,13 @@ function importaAnalisi(d) {
   d.letta = false; d.ricevuta = Date.now();
   dati.analisi.unshift(d);
   const t = Date.now();
+  // correzioni: pesi segnati male negli allenamenti passati, es. { "military": { "20": 21.5 } }; una volta sola per esercizio
+  for (const [id, mappa] of Object.entries(d.correzioni || {})) for (const r of dati.storico) {
+    const e = r.esercizi[id];
+    if (!e || e.corretto || (d.correggiFinoA && r.inizio > d.correggiFinoA)) continue;
+    for (const x of e.serie) if (typeof mappa[x.kg] === 'number') x.kg = mappa[x.kg];
+    e.corretto = true;
+  }
   // pesi: kg / banda valgono per la prossima volta; serie, ripetizioni e recupero cambiano la scheda finché il coach non li ricambia
   for (const blocco of [d.pesi || {}, d.scheda || {}]) for (const [id, v] of Object.entries(blocco)) {
     if (!spec(id)) continue;

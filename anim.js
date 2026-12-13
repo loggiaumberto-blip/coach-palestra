@@ -134,6 +134,18 @@ const ANIM = (() => {
       fasi: ['Porta su', 'Scendi lento'] }
   };
   ES.chinup = ES.trazioni;
+  const con = (def, t) => Object.assign({}, def, { attrezzi: def.attrezzi.map(a => a.su === 'mano' ? { t, su: 'mano' } : a) });
+  ES.pancamanubri = con(ES.pancapiana, 'manubrio');
+  ES.curlez = con(ES.curl, 'disco');
+  ES.frenchez = con(ES.french, 'disco');
+  ES.facepull = { ancora: ['caviglia', 95, PAV - 4], lavora: ['spalla'], tempi: [1, 1, 2, .4],
+    A: P(in_piedi, { braccio: -8, avambraccio: -8 }),
+    B: P(in_piedi, { braccio: 168, avambraccio: -22 }),
+    attrezzi: [{ t: 'cavo', da: [200, 42], a: 'mano' }, { t: 'puleggia', x: 200, y: 42 }],
+    fasi: ['Tira al viso + 1"', 'Torna lento'] };
+  // visto dalla parte della testa, sdraiato sulla panca
+  ES.croci = { testa: true, lavora: ['petto'], tempi: [2.4, .3, 1.2, .5],
+    A: { braccio: -80 }, B: { braccio: 4 }, fasi: ['Apri (3")', 'Richiudi stringendo il petto'] };
 
   /* ---------- geometria ---------- */
   const pt = (o, a, l) => [o[0] + l * Math.cos(a * D), o[1] + l * Math.sin(a * D)];
@@ -229,6 +241,19 @@ const ANIM = (() => {
     return f;
   }
 
+  function disegnaTesta(def, posa) {
+    const cx = 120, y = 122;
+    let f = seg([cx - 20, y + 20], [cx + 20, y + 20], 8, COL.attrezzo) + seg([cx, y + 24], [cx, PAV], 5, COL.attrezzo) +
+      `<ellipse cx="${cx}" cy="${y}" rx="25" ry="14" fill="${COL.lavora}"/><circle cx="${cx}" cy="${y + 2}" r="10" fill="${COL.corpo}"/>`;
+    for (const lato of [-1, 1]) {
+      const g0 = a => lato > 0 ? a : 180 - a, s = [cx + lato * 22, y - 2];
+      const g = pt(s, g0(posa.braccio), L.braccio), m = pt(g, g0(posa.braccio - 22), L.avambraccio);
+      f += seg(s, g, 8.5, COL.corpo) + seg(g, m, 7, COL.corpo) + `<circle cx="${m[0].toFixed(1)}" cy="${m[1].toFixed(1)}" r="7" fill="${COL.ferro}"/>`;
+    }
+    return f;
+  }
+  const disegna = (def, posa) => def.testa ? disegnaTesta(def, posa) : def.fronte ? disegnaFronte(def, posa) : disegnaLato(def, posa);
+
   /* ---------- animazione ---------- */
   const attive = new Set();
   const liscia = t => t * t * (3 - 2 * t);
@@ -241,7 +266,7 @@ const ANIM = (() => {
     else if (x < t1 + p1 + t2) { k = 1 - liscia((x - t1 - p1) / t2); fase = 1; }
     else { k = 0; fase = 1; }
     const posa = interpola(def.A, def.B, k);
-    return { svg: def.fronte ? disegnaFronte(def, posa) : disegnaLato(def, posa), fase };
+    return { svg: disegna(def, posa), fase };
   }
   function giro(ora) {
     for (const el of attive) {
@@ -278,7 +303,7 @@ const ANIM = (() => {
     foto(id, k = 0.6) {
       const def = ES[id]; if (!def) return '';
       const posa = interpola(def.A, def.B, k);
-      return `<svg class="anim-foto" viewBox="0 -22 240 222" aria-hidden="true"><line x1="0" y1="${PAV}" x2="240" y2="${PAV}" stroke="#2f3d37" stroke-width="2"/><g class="fig">${def.fronte ? disegnaFronte(def, posa) : disegnaLato(def, posa)}</g></svg>`;
+      return `<svg class="anim-foto" viewBox="0 -22 240 222" aria-hidden="true"><line x1="0" y1="${PAV}" x2="240" y2="${PAV}" stroke="#2f3d37" stroke-width="2"/><g class="fig">${disegna(def, posa)}</g></svg>`;
     },
     /* stringe le immagini ferme attorno all'omino (dopo averle messe nella pagina) */
     inquadra() {
@@ -292,6 +317,6 @@ const ANIM = (() => {
       });
     },
     elenco: () => Object.keys(ES),
-    prova(id, k) { const def = ES[id], posa = interpola(def.A, def.B, k); return `<svg viewBox="0 -22 240 222"><line x1="0" y1="${PAV}" x2="240" y2="${PAV}" stroke="#2f3d37" stroke-width="2"/>${def.fronte ? disegnaFronte(def, posa) : disegnaLato(def, posa)}</svg>`; }
+    prova(id, k) { const def = ES[id], posa = interpola(def.A, def.B, k); return `<svg viewBox="0 -22 240 222"><line x1="0" y1="${PAV}" x2="240" y2="${PAV}" stroke="#2f3d37" stroke-width="2"/>${disegna(def, posa)}</svg>`; }
   };
 })();

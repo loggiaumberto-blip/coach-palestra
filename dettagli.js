@@ -94,6 +94,30 @@ SCHEDA.dettagli = {
     infortuni: [
       { zone: ['spalla'], testo: 'Pizzico in cima alla spalla quando sei in alto: sali solo fino all\'altezza delle spalle.' },
       { zone: ['trapezio'], testo: 'Lavora soprattutto il collo: stai alzando le spalle. Spalle basse e peso più leggero.' }] },
+  facepull: { gruppo: 'Spalle', anim: ['facepull'], muscoli: ['spalla', 'trapezio', 'dorsale'],
+    regola: ['Carrucola all\'altezza del viso, con la corda.', 'Parti dal peso più basso: è un esercizio di controllo.'],
+    infortuni: [
+      { zone: ['lombare'], testo: 'Dolore in basso alla schiena: ti stai inarcando per tirare. Meno peso, addome stretto, un piede avanti e uno dietro.' },
+      { zone: ['spalla'], testo: 'Pizzico alla spalla: abbassa un po\' i gomiti e usa meno peso.' }] },
+  pancamanubri: { gruppo: 'Petto', anim: ['pancamanubri'], muscoli: ['petto', 'spalla', 'tricipite'],
+    regola: ['Panca in piano.', 'Finita la serie, riporta i manubri sulle cosce e tirati su.'],
+    infortuni: [
+      { zone: ['spalla'], testo: 'Dolore davanti alla spalla: gomiti troppo larghi o discesa troppo profonda. Gomiti a 45°.' },
+      { zone: ['lombare'], testo: 'Dolore in basso alla schiena: ti inarchi per spingere. Piedi piantati, sedere sulla panca, meno peso.' }] },
+  croci: { gruppo: 'Petto', anim: ['croci'], muscoli: ['petto', 'spalla'],
+    regola: ['Panca in piano, spazio libero ai due lati.', 'Manubri molto più leggeri della panca: circa la metà.'],
+    infortuni: [
+      { zone: ['spalla'], testo: 'Dolore davanti alla spalla: stai scendendo troppo. Fermati con i gomiti all\'altezza della panca.' },
+      { zone: ['gomito', 'braccio'], testo: 'Dolore al gomito o al bicipite: braccia troppo tese. Tieni i gomiti un po\' piegati e scala il peso.' }] },
+  curlez: { gruppo: 'Braccia', anim: ['curlez'], muscoli: ['braccio', 'avambraccio'],
+    regola: ['Sbarra a zig zag da 9 kg, dischi uguali sui due lati e fermi.'],
+    infortuni: [
+      { zone: ['gomito'], testo: 'Dolore al gomito: non distendere di colpo in basso e scala il peso.' },
+      { zone: ['mano'], testo: 'Dolore al polso: cambia punto di presa sulla sbarra e tieni i polsi dritti.' }] },
+  frenchez: { gruppo: 'Braccia', anim: ['frenchez'], muscoli: ['tricipite'],
+    regola: ['Sbarra a zig zag da 9 kg, dischi uguali e fermi.', 'Panca in piano.'],
+    infortuni: [
+      { zone: ['gomito'], testo: 'Dolore al gomito: scendi meno, gomiti stretti, meno peso.' }] },
   chinup: { gruppo: 'Schiena', anim: ['chinup'], muscoli: ['dorsale', 'braccio', 'avambraccio'],
     regola: ['Elastico annodato alla sbarra: tiralo per controllare che tenga.', 'Sgabello per salire e infilare il ginocchio.'],
     infortuni: [
