@@ -85,14 +85,15 @@ SCHEDA.dettagli = {
       { zone: ['spalla'], testo: 'Dolore dentro la spalla in alto: il bilanciere va avanti. Spingi in verticale e porta la testa avanti quando passa la fronte.' },
       { zone: ['mano'], testo: 'Dolore ai polsi: polsi dritti sopra i gomiti, bilanciere sulla parte bassa del palmo.' }] },
   shoulderpress: { gruppo: 'Spalle', anim: ['shoulderpress'], muscoli: ['spalla', 'tricipite'],
-    regola: ['Schienale verticale o quasi.', 'Sedile in modo che spalle e schiena stiano appoggiate.'],
+    regola: ['Schienale verticale o una tacca indietro (80–90°).', 'Sedile in modo che schiena e testa stiano appoggiate e i piedi ben a terra.'],
     infortuni: [
-      { zone: ['spalla'], testo: 'Dolore dentro la spalla: gomiti troppo indietro o discesa troppo bassa. Gomiti un po\' avanti, scendi fino alle orecchie.' },
-      { zone: ['lombare'], testo: 'La schiena si stacca dallo schienale: il peso è troppo.' }] },
+      { zone: ['spalla'], testo: 'Dolore dentro la spalla: gomiti troppo indietro o discesa troppo bassa. Gomiti un po\' avanti, palmi un po\' girati verso l\'interno, scendi fino al mento.' },
+      { zone: ['lombare'], testo: 'Dolore in basso alla schiena: la schiena si stacca dallo schienale e ti inarchi. Il peso è troppo: scala.' },
+      { zone: ['mano'], testo: 'Dolore al polso: polsi dritti sopra i gomiti.' }] },
   alzate: { gruppo: 'Spalle', anim: ['alzate'], muscoli: ['spalla'],
     regola: ['Manubri leggeri: qui conta il controllo.'],
     infortuni: [
-      { zone: ['spalla'], testo: 'Pizzico in cima alla spalla quando sei in alto: sali solo fino all\'altezza delle spalle.' },
+      { zone: ['spalla'], testo: 'Pizzico in cima alla spalla quando sei in alto: sali solo fino all\'altezza delle spalle e non girare il pollice in giù.' },
       { zone: ['trapezio'], testo: 'Lavora soprattutto il collo: stai alzando le spalle. Spalle basse e peso più leggero.' }] },
   facepull: { gruppo: 'Spalle', anim: ['facepull'], muscoli: ['spalla', 'trapezio', 'dorsale'],
     regola: ['Carrucola all\'altezza del viso, con la corda.', 'Parti dal peso più basso: è un esercizio di controllo.'],
@@ -124,7 +125,7 @@ SCHEDA.dettagli = {
       { zone: ['gomito', 'braccio'], testo: 'Dolore all\'interno del gomito o al bicipite vicino al gomito: non distendere di colpo in basso. Se continua, per oggi torna al curl al cavo.' },
       { zone: ['spalla'], testo: 'Dolore dentro la spalla: spalle attive prima di tirare.' }] },
   pushdown: { gruppo: 'Braccia', anim: ['pushdown'], muscoli: ['tricipite'],
-    regola: ['Cavo in alto, barra dritta o corda.', 'Peso scelto con il perno.'],
+    regola: ['Carrucola in alto, barra dritta, a V o corda.', 'Peso scelto con il perno nella colonna dei pesi.'],
     infortuni: [
       { zone: ['gomito'], testo: 'Dolore dietro il gomito: peso troppo alto o movimento di colpo. Scala e risali lento.' },
       { zone: ['spalla'], testo: 'Si muovono le spalle: il peso è troppo.' }] },
@@ -139,7 +140,59 @@ SCHEDA.dettagli = {
   latmachine: { gruppo: 'Schiena', anim: ['latmachine'], muscoli: ['dorsale', 'braccio'],
     regola: ['Rulli ben sopra le cosce, che ti bloccano.'],
     infortuni: [{ zone: ['spalla'], testo: 'Dolore alla spalla: tira davanti al petto, mai dietro la nuca.' }] },
-  curlcavo: { gruppo: 'Braccia', anim: ['curlcavo'], muscoli: ['braccio'],
-    regola: ['Cavo in basso, barra dritta o EZ.'],
-    infortuni: [{ zone: ['gomito'], testo: 'Dolore al gomito: non distendere di colpo in basso.' }] }
+  curlcavo: { gruppo: 'Braccia', anim: ['curlcavo'], muscoli: ['braccio', 'avambraccio'],
+    regola: ['Carrucola in basso del tutto, attacco corto a zig zag (EZ).', 'Peso scelto con il perno nella colonna dei pesi.'],
+    infortuni: [
+      { zone: ['gomito', 'braccio'], testo: 'Dolore nella piega del gomito o sul bicipite vicino al gomito: stai lasciando scendere la barra di colpo o il peso è troppo. Scendi lento e alleggerisci.' },
+      { zone: ['lombare'], testo: 'Senti la schiena bassa: stai dondolando. Ginocchia morbide, glutei stretti, meno peso.' },
+      { zone: ['mano'], testo: 'Dolore al polso: cambia punto di presa sulla barra e tieni il polso dritto.' }] },
+
+  /* ---------- nuovi della scheda Upper / Lower ---------- */
+  rematoremanubrio: { gruppo: 'Schiena', anim: ['rematoremanubrio'], muscoli: ['dorsale', 'braccio', 'spalla'],
+    regola: ['Panca piana. Mano e ginocchio dello stesso lato sulla panca, l\'altro piede a terra.', 'Un solo manubrio: il peso che segni è quello.'],
+    infortuni: [
+      { zone: ['lombare'], testo: 'Dolore in basso alla schiena: stai ruotando il busto o la schiena si curva. Schiena dritta, busto fermo, meno peso.' },
+      { zone: ['spalla'], testo: 'Pizzico davanti alla spalla in alto: stai tirando troppo oltre il busto o con il gomito largo. Tira verso l\'anca e fermati quando il gomito è all\'altezza del busto.' },
+      { zone: ['gomito'], testo: 'Dolore all\'interno del gomito: tiri di braccio. Pensa a portare il gomito indietro, la mano è solo un gancio.' },
+      { zone: ['trapezio'], testo: 'Tensione al collo: la spalla sale verso l\'orecchio. Tienila bassa.' }] },
+  alzatecavo: { gruppo: 'Spalle', anim: ['alzatecavo'], muscoli: ['spalla'],
+    regola: ['Carrucola in basso del tutto, maniglia singola.', 'Peso più basso della colonna o quasi: si sale piano.'],
+    infortuni: [
+      { zone: ['spalla'], testo: 'Pizzico in cima o davanti alla spalla quando sei in alto: sali solo fino all\'altezza della spalla e non girare il pollice in giù.' },
+      { zone: ['trapezio'], testo: 'Lavora soprattutto il collo: stai alzando la spalla. Spalla bassa e peso più leggero.' },
+      { zone: ['gomito'], testo: 'Fastidio al gomito: tienilo leggermente piegato e fermo, non distenderlo e piegarlo durante la ripetizione.' }] },
+  crocicavo: { gruppo: 'Petto', anim: ['crocicavo'], muscoli: ['petto', 'spalla'],
+    regola: ['Due carrucole all\'altezza delle spalle o poco sopra, una maniglia per lato.', 'Stesso peso sui due lati: segni il peso di un lato.'],
+    infortuni: [
+      { zone: ['spalla'], testo: 'Dolore davanti alla spalla quando apri: stai andando troppo indietro. Fermati con le mani in linea con il corpo.' },
+      { zone: ['gomito', 'braccio'], testo: 'Dolore al gomito o al bicipite: braccia troppo tese o peso troppo alto. Gomiti un po\' piegati e fermi, meno peso.' },
+      { zone: ['petto'], testo: 'Fitta improvvisa nel petto o sotto l\'ascella (diversa dal bruciore della fatica): fermati, può essere un piccolo strappo.' }] },
+  supersetcavo: { gruppo: 'Braccia', anim: ['pushdown', 'curlcavo'], muscoli: ['tricipite', 'braccio', 'avambraccio'],
+    regola: ['Carrucola alta per il push down, carrucola bassa con l\'attacco EZ per il curl.', 'Se c\'è un cavo solo, cambi altezza e attacco nel recupero.'],
+    infortuni: [
+      { zone: ['gomito'], testo: 'Dolore al gomito: non bloccare di scatto (push down) e non lasciar cadere la barra (curl). Con peso giusto e movimento lento non deve far male.' },
+      { zone: ['mano'], testo: 'Dolore al polso: polsi dritti, non piegati.' }] },
+  estensionecavo: { gruppo: 'Braccia', anim: ['estensionecavo'], muscoli: ['tricipite'],
+    regola: ['Carrucola in basso o a metà altezza, attacco a corda.', 'Parti leggero: il tricipite allungato lavora tanto anche con poco peso.'],
+    infortuni: [
+      { zone: ['gomito'], testo: 'Dolore dietro o dentro il gomito: peso troppo alto o ritorno troppo veloce. Alleggerisci e scendi meno dietro la testa.' },
+      { zone: ['spalla'], testo: 'Fastidio alla spalla con il braccio sopra la testa: gomiti un po\' più avanti e meno profondità. Se resta, per oggi fai solo il push down.' },
+      { zone: ['lombare'], testo: 'Senti la schiena bassa: ti stai inarcando. Un piede avanti, addome stretto.' }] },
+  supersetez: { gruppo: 'Braccia', anim: ['frenchez', 'curlez'], muscoli: ['tricipite', 'braccio', 'avambraccio'],
+    regola: ['Sbarra a zig zag da 9 kg con dischi uguali e fermi, una panca piana vicina.'],
+    infortuni: [
+      { zone: ['gomito'], testo: 'Dolore al gomito nel French press: scendi meno, gomiti stretti, meno peso. È l\'esercizio che più facilmente lo infiamma.' },
+      { zone: ['lombare'], testo: 'Senti la schiena bassa nel curl: stai dondolando. Ginocchia morbide, glutei stretti.' },
+      { zone: ['mano'], testo: 'Dolore al polso: cambia punto di presa sulla sbarra.' }] },
+  addomeL1: { gruppo: 'Addome', anim: ['crunch', 'plank'], muscoli: ['addome'],
+    regola: ['Un tappetino a terra.'],
+    infortuni: [
+      { zone: ['collo'], testo: 'Dolore al collo nel crunch: stai tirando la testa con le mani. Mani leggere, sguardo al soffitto.' },
+      { zone: ['lombare'], testo: 'Dolore in basso alla schiena: nel crunch sali con tutta la schiena, nel plank la pancia cede. Movimento più corto; plank sulle ginocchia se serve.' }] },
+  addomeL2: { gruppo: 'Addome', anim: ['ginocchia', 'plank'], muscoli: ['addome', 'avambraccio'],
+    regola: ['Sbarra delle trazioni; se non ci arrivi usa uno sgabello.'],
+    infortuni: [
+      { zone: ['lombare'], testo: 'Dolore in basso alla schiena: dondoli o lasci cadere le gambe. Movimento lento, ginocchia più piegate.' },
+      { zone: ['spalla'], testo: 'Dolore alle spalle stando appeso: tienile attive, tirate giù.' },
+      { zone: ['anca'], testo: 'Fastidio all\'inguine: porta su le ginocchia un po\' meno.' }] }
 };

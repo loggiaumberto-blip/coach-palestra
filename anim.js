@@ -147,6 +147,29 @@ const ANIM = (() => {
   ES.croci = { testa: true, lavora: ['petto'], tempi: [2.4, .3, 1.2, .5],
     A: { braccio: -80 }, B: { braccio: 4 }, fasi: ['Apri (3")', 'Richiudi stringendo il petto'] };
 
+  /* ---------- scheda Upper / Lower ---------- */
+  // rematore con un manubrio: piedi divaricati, una mano sulla panca (braccio scuro), l'altro braccio tira verso l'anca
+  ES.rematoremanubrio = { ancora: ['caviglia', 60, PAV - 4], lavora: ['braccio', 'busto'], tempi: [1, .5, 1.6, .4],
+    A: { busto: -15, testa: -10, braccio: 90, avambraccio: 90, coscia: 110, tibia: 100, piede: 0, coscia2: 65, tibia2: 95, piede2: 0 },
+    B: { busto: -15, testa: -10, braccio: 200, avambraccio: 100, coscia: 110, tibia: 100, piede: 0, coscia2: 65, tibia2: 95, piede2: 0 },
+    attrezzi: [{ t: 'fisso', da: [138, 134], a: [218, 134], w: 8 }, { t: 'fisso', da: [148, 138], a: [148, PAV], w: 4 }, { t: 'fisso', da: [208, 138], a: [208, PAV], w: 4 },
+      { t: 'braccio2', a: [152, 129] }, { t: 'manubrio', su: 'mano' }],
+    fasi: ['Tira verso l\'anca', 'Scendi lento (2")'] };
+  // alzata laterale al cavo: vista di fronte, un braccio, cavo dalla carrucola bassa dall'altra parte
+  ES.alzatecavo = { fronte: true, unBraccio: true, cavoDa: [70, PAV - 8], lavora: ['spalla'], tempi: [1, .6, 1.8, .4],
+    A: { braccio: 78 }, B: { braccio: 6 },
+    fasi: ['Alza fino alla spalla + 1"', 'Scendi lento (2–3")'] };
+  // croci al cavo: vista di fronte, cavi dalle carrucole alte
+  ES.crocicavo = { fronte: true, cavi: true, lavora: ['petto'], tempi: [1.2, .6, 2.2, .4],
+    A: { braccio: 8 }, B: { braccio: 112 },
+    fasi: ['Chiudi + stringi 1"', 'Apri lento (2–3")'] };
+  // estensione sopra la testa al cavo: di spalle alla macchina, corda dietro la testa
+  ES.estensionecavo = { ancora: ['caviglia', 150, PAV - 4], lavora: ['braccio'], tempi: [1, .5, 1.8, .4],
+    A: { busto: -70, testa: -62, braccio: -60, avambraccio: 150, coscia: 70, tibia: 100, piede: 0, coscia2: 115, tibia2: 105, piede2: 0 },
+    B: { busto: -70, testa: -62, braccio: -60, avambraccio: -58, coscia: 70, tibia: 100, piede: 0, coscia2: 115, tibia2: 105, piede2: 0 },
+    attrezzi: [{ t: 'cavo', da: [58, 116], a: 'mano' }, { t: 'puleggia', x: 58, y: 116 }, { t: 'fisso', da: [46, 20], a: [46, PAV], w: 6 }],
+    fasi: ['Distendi in avanti e in alto', 'Torna dietro la testa lento'] };
+
   /* ---------- geometria ---------- */
   const pt = (o, a, l) => [o[0] + l * Math.cos(a * D), o[1] + l * Math.sin(a * D)];
   function articolazioni(p) {
@@ -186,7 +209,7 @@ const ANIM = (() => {
     let fondo = '', sopra = '';
     for (const a of def.attrezzi || []) {
       const s = attrezzo(a, J);
-      if (a.t === 'pad' || a.t === 'gamba' || a.t === 'parallela' || a.t === 'sbarra' || a.t === 'aggancio' || a.t === 'puleggia') fondo += s; else sopra += s;
+      if (['pad', 'gamba', 'parallela', 'sbarra', 'aggancio', 'puleggia', 'fisso', 'braccio2'].includes(a.t)) fondo += s; else sopra += s;
     }
     let f = '';
     // gamba e braccio «dietro» (più scuri)
@@ -219,6 +242,13 @@ const ANIM = (() => {
       case 'cavo': return seg(a.da, su(a.a), 2, a.giallo ? COL.elastico : COL.attrezzo);
       case 'puleggia': return `<circle cx="${a.x}" cy="${a.y}" r="5" fill="none" stroke="${COL.attrezzo}" stroke-width="3"/>`;
       case 'aggancio': return seg([a.x - 18, a.y - 8], [a.x + 18, a.y - 8], 4, COL.attrezzo);
+      case 'fisso': return seg(a.da, a.a, a.w || 4, COL.attrezzo);
+      case 'braccio2': { const sp = J.spalla, m = a.a, d = Math.hypot(m[0] - sp[0], m[1] - sp[1]);
+        // braccio d'appoggio (più scuro): gomito piegato quanto basta per arrivare al punto
+        const h = Math.sqrt(Math.max(0, Math.pow((L.braccio + L.avambraccio) / 2, 2) - d * d / 4));
+        const mx = (sp[0] + m[0]) / 2, my = (sp[1] + m[1]) / 2, nx = -(m[1] - sp[1]) / d, ny = (m[0] - sp[0]) / d;
+        const g = [mx + nx * h * -1, my + ny * h * -1];
+        return seg(sp, g, 8, COL.dietro) + seg(g, m, 6.5, COL.dietro); }
     }
     return '';
   }
@@ -226,19 +256,26 @@ const ANIM = (() => {
   function disegnaFronte(def, posa) {
     const cx = 120, spY = 74, anY = 120, lav = def.lavora || [];
     const sp = [[cx - 17, spY], [cx + 17, spY]];
-    let f = '';
+    let f = '', fondo = '', sopra = '';
     for (const lato of [-1, 1]) {
-      const a = lato > 0 ? posa.braccio : 180 - posa.braccio;
+      const fermo = def.unBraccio && lato < 0;       // nelle alzate al cavo si muove un braccio solo
+      const ang = fermo ? 95 : posa.braccio;
+      const a = lato > 0 ? ang : 180 - ang;
       const s = lato > 0 ? sp[1] : sp[0];
       const g = pt(s, a, L.braccio), m = pt(g, lato > 0 ? a - 6 : a + 6, L.avambraccio);
       f += seg([cx + lato * 8, anY], [cx + lato * 10, anY + 40], 12, COL.corpo) + seg([cx + lato * 10, anY + 40], [cx + lato * 10, PAV - 4], 9.5, COL.corpo);
       f += seg(s, g, 8.5, COL.corpo) + seg(g, m, 7, COL.corpo);
-      f += `<rect x="${(m[0] - 4).toFixed(1)}" y="${(m[1] - 9).toFixed(1)}" width="8" height="18" rx="3" fill="${COL.ferro}"/>`;
-      if (lav.includes('spalla')) f += `<circle cx="${s[0]}" cy="${s[1]}" r="8" fill="${COL.lavora}"/>`;
+      if (def.cavi || def.unBraccio) {
+        if (!fermo) f += `<circle cx="${m[0].toFixed(1)}" cy="${m[1].toFixed(1)}" r="5" fill="${COL.ferro}"/>`;
+        if (def.cavi) { const pu = [cx + lato * 92, 18]; fondo += `<circle cx="${pu[0]}" cy="${pu[1]}" r="5" fill="none" stroke="${COL.attrezzo}" stroke-width="3"/>` + seg([cx + lato * 104, 6], [cx + lato * 104, PAV], 6, COL.attrezzo); sopra += seg(pu, m, 2, COL.attrezzo); }
+        if (def.unBraccio && !fermo) { const pu = def.cavoDa; fondo += `<circle cx="${pu[0]}" cy="${pu[1]}" r="5" fill="none" stroke="${COL.attrezzo}" stroke-width="3"/>` + seg([pu[0] - 12, 6], [pu[0] - 12, PAV], 6, COL.attrezzo); sopra += seg(pu, m, 2, COL.attrezzo); }
+      } else f += `<rect x="${(m[0] - 4).toFixed(1)}" y="${(m[1] - 9).toFixed(1)}" width="8" height="18" rx="3" fill="${COL.ferro}"/>`;
+      if (lav.includes('spalla') && !fermo) f += `<circle cx="${s[0]}" cy="${s[1]}" r="8" fill="${COL.lavora}"/>`;
     }
-    f = `<path d="M${cx - 18} ${spY - 3} L${cx + 18} ${spY - 3} L${cx + 11} ${anY + 4} L${cx - 11} ${anY + 4} Z" fill="${COL.corpo}"/>` +
+    const petto = lav.includes('petto') ? `<ellipse cx="${cx}" cy="${spY + 11}" rx="15" ry="8" fill="${COL.lavora}"/>` : '';
+    f = `<path d="M${cx - 18} ${spY - 3} L${cx + 18} ${spY - 3} L${cx + 11} ${anY + 4} L${cx - 11} ${anY + 4} Z" fill="${COL.corpo}"/>` + petto +
       `<circle cx="${cx}" cy="${spY - 18}" r="10" fill="${COL.corpo}"/>` + f;
-    return f;
+    return fondo + f + sopra;
   }
 
   function disegnaTesta(def, posa) {
