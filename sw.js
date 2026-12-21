@@ -1,6 +1,6 @@
 /* Coach Palestra – service worker: tiene in memoria i file dell'app, così funziona senza internet. */
-const VERSIONE = 'cp-v7';
-const FILE = ['./', 'index.html', 'style.css', 'scheda.js', 'dettagli.js', 'anim.js', 'corpo.js', 'app.js', 'stats.js', 'traguardi.js', 'grado.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const VERSIONE = 'cp-v8';
+const FILE = ['./', 'index.html', 'style.css', 'scheda.js', 'dettagli.js', 'anim.js', 'corpo.js', 'app.js', 'stats.js', 'traguardi.js', 'grado.js', 'gradoui.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
   // cache: 'reload' = scarica sempre i file nuovi dal server, mai quelli vecchi rimasti in memoria nel browser

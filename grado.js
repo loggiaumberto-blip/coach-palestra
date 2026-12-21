@@ -16,6 +16,9 @@
   const GRADI = [['F', 0], ['E', 7.5], ['D', 15], ['D+', 22.5], ['C', 30], ['C+', 37.5], ['B', 45], ['B+', 52.5],
     ['A', 60], ['A+', 68], ['A++', 76], ['S', 85], ['S+', 92], ['S++', 99.5]];
   const P_A = 60, P_S = 85, P_SS = 100;
+  // colore di ogni grado: da F rosso, passando per arancio e giallo, ad A verde; S oro
+  const TINTE = ['#ef4444', '#f2603a', '#f97316', '#fb9a2c', '#f5b82e', '#e3cc36', '#bfd645', '#86d45c',
+    '#34d399', '#22c58b', '#10b981', '#f5c542', '#ffd45e', '#ffe38a'];
   const ISTERESI = 2.5;                       // punti sotto la soglia prima di scendere di grado
 
   // h = altezza in cm: braccio, petto e coscia sono proporzionati all'altezza
@@ -112,7 +115,7 @@
     if (i == null) return { grado: '?', colore: 'nessuno', prossimo: null, mancano: null, frazione: 0 };
     const [g, soglia] = GRADI[i], dopo = GRADI[i + 1];
     return {
-      grado: g, colore: i >= 11 ? 'oro' : i >= 8 ? 'verde' : 'base',
+      grado: g, colore: i >= 11 ? 'oro' : i >= 8 ? 'verde' : 'base', tinta: TINTE[i],
       prossimo: dopo ? dopo[0] : null, mancano: dopo ? tondo(Math.max(0, dopo[1] - p), 1) : 0,
       frazione: dopo ? tra((p - soglia) / (dopo[1] - soglia), 0, 1) : 1
     };
@@ -549,7 +552,7 @@
     return { xp: b.livello.xp - a.livello.xp, livelloPrima: a.livello.lv, livelloDopo: b.livello.lv, diff, dopo: b };
   }
 
-  const GRADO = { calcola, riepilogo, GRADI, OB, PESI, XP, LV, xpTotalePer, livelloDa, grassoMarina, puntiDa, ancore, gradoDa };
+  const GRADO = { calcola, riepilogo, GRADI, TINTE, OB, PESI, XP, LV, xpTotalePer, livelloDa, grassoMarina, puntiDa, ancore, gradoDa };
   if (typeof module !== 'undefined' && module.exports) module.exports = GRADO;
   glob.GRADO = GRADO;
 })(typeof window !== 'undefined' ? window : globalThis);

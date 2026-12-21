@@ -2,7 +2,7 @@
    Tutto resta sul telefono (localStorage), funziona offline. */
 'use strict';
 
-const VERSIONE_APP = '3.0.0';
+const VERSIONE_APP = '3.0.1';
 const CHIAVE = 'cp-dati';
 const IMP_DEFAULT = {
   elastici: ['Molto spesso', 'Spesso', 'Medio', 'Sottile', 'Senza elastico'],
@@ -29,6 +29,7 @@ function carica() {
   d.misure = d.misure || [];       // { t, vita, collo, spalle, petto, braccio, coscia } in cm (anche parziali)
   d.esportazioni = d.esportazioni || (d.ultimoExport ? [d.ultimoExport] : []);
   d.traguardi = d.traguardi || {}; // { id: data di sblocco in ms } – un traguardo non si perde mai
+  pulisciTraguardi(d);
   d.fotoFatte = d.fotoFatte || {}; // settimane in cui le foto del fisico sono state fatte
   return d;
 }
@@ -420,6 +421,7 @@ function vHome() {
   const ultimo = dati.storico[0];
   const oggi = new Date().toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
   let h = `<div class="testata"><div class="cresci"><div class="sopratitolo">${esc(oggi)}</div><h1>Coach Palestra</h1></div><button class="pill" data-a="ricarica-app" title="Ricarica i file dell'app">v${VERSIONE_APP} ↻</button></div>`;
+  if (typeof cartaHomeGrado === 'function') h += cartaHomeGrado();
   h += promemoria();
   if (S()) {
     const s = S();
@@ -435,7 +437,7 @@ function vHome() {
   }
   h += `<div class="stat-riga">
     <div class="stat"><b class="num">${sett}<small class="tenue">/4</small></b><small>questa settimana<br>(obiettivo 3–4)</small></div>
-    <div class="stat"><b class="num">${dati.storico.length}</b><small>allenamenti<br>in totale</small></div>
+    <div class="stat"><b class="num">${dati.storico.filter(r => r.inizio >= msGiornoZero()).length}</b><small>allenamenti<br>dal giorno zero</small></div>
     <div class="stat"><b>${ultimo ? giorniFa(ultimo.inizio) : '–'}</b><small>ultimo<br>allenamento</small></div></div>`;
   const nT = Object.keys(dati.traguardi).length;
   if (typeof TRAGUARDI !== 'undefined') h += `<button class="carta riga tocca" data-a="nav" data-v="progressi"><span class="icona-tondo oro">🏆</span><span class="cresci"><b>${nT} traguardi sbloccati</b><br><span class="tenue piccolo">${esc(prossimoTraguardoTxt())}</span></span><span class="freccia">›</span></button>`;
@@ -1537,7 +1539,14 @@ function importaAnalisi(d) {
 /* ================= TRAGUARDI ================= */
 /* Ricalcola i traguardi su tutti i dati; quelli nuovi si salvano con la data vera in cui sono stati raggiunti.
    Un traguardo salvato non si toglie più. (Aggancio per il livello: qui si potranno sommare i punti della rarità.) */
+/* i traguardi contano dal giorno zero: quelli sbloccati prima (con allenamenti vecchi) si tolgono */
+function pulisciTraguardi(d) {
+  const z = Date.parse(((d.impostazioni && d.impostazioni.giornoZero) || '2026-12-21') + 'T00:00:00');
+  if (!isFinite(z)) return;
+  for (const [id, t] of Object.entries(d.traguardi || {})) if (!(t >= z)) delete d.traguardi[id];
+}
 function aggiornaTraguardi(mostra) {
+  pulisciTraguardi(dati);
   let nuovi = [];
   try { nuovi = TRAGUARDI.nuovi(dati, dati.traguardi); } catch (e) { console.warn('traguardi', e); return []; }
   if (!nuovi.length) return [];
@@ -1576,9 +1585,10 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 }
 
 if (S()) schermoAcceso(true);
-render();
-// prima apertura della 3.0: i traguardi si calcolano su tutto lo storico, con le date vere (traguardi.js si carica dopo app.js)
+// il primo disegno aspetta tutti i file (grado.js e traguardi.js si caricano dopo app.js)
 addEventListener('DOMContentLoaded', () => {
+render();
+// prima apertura della 3.0: i traguardi si calcolano dal giorno zero, con le date vere
 if (!dati.traguardiPronti) {
   dati.traguardiPronti = true;
   const nuovi = aggiornaTraguardi(false);

@@ -448,3 +448,11 @@ body { font-size: 17px; }
 .avviso-grado { border-color: var(--arancio); color: #fed7aa; }
 .lv-up { font-size: 20px; font-weight: 900; color: var(--blu-chiaro); margin: 4px 0 8px; }
 .t-verde { color: var(--verde); } .t-oro { color: var(--oro); }
+/* colori dei gradi: --tinta arriva da GRADO.TINTE (F rosso → A verde → S oro) */
+.badge-grado[style*="--tinta"] { color: var(--tinta); border-color: var(--tinta); background: color-mix(in srgb, var(--tinta) 16%, var(--carta2)); }
+.badge-grado.g-oro[style*="--tinta"] { box-shadow: 0 0 14px color-mix(in srgb, var(--tinta) 45%, transparent); }
+.scala-gradi .g[style*="--tinta"] { color: var(--tinta); background: color-mix(in srgb, var(--tinta) 14%, var(--carta2)); }
+.personaggio[style*="--tinta"] { border-color: color-mix(in srgb, var(--tinta) 55%, var(--linea)); }
+.home-grado { width: 100%; text-align: left; color: inherit; font: inherit; }
+.home-grado .riga { align-items: center; }
+.lv-grande { font-size: 24px; font-weight: 900; color: var(--blu-chiaro); line-height: 1.1; margin-top: 2px; }
