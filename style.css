@@ -373,9 +373,10 @@ body { font-size: 17px; }
 .trag-riga { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--linea); }
 .carta > .trag-riga:first-child, .categoria summary + .trag-riga { border-top: 0; }
 .trag-ico { width: 46px; height: 46px; flex: none; border-radius: 14px; display: grid; place-items: center; font-size: 24px; background: var(--carta2); }
-.trag-riga.bloccato .trag-ico { filter: grayscale(1); opacity: .45; }
+.trag-riga.bloccato .trag-ico { opacity: .7; }
+.trag-ico .medaglia, .riassunto-trag .medaglia { display: block; }
 .trag-riga.bloccato b { color: var(--tenue); }
-.trag-riga.sbloccato .trag-ico { background: var(--oro-fondo); box-shadow: inset 0 0 0 1px #6b5717; }
+.trag-riga.sbloccato .trag-ico { background: var(--carta2); }
 .trag-riga.segreto .trag-ico { opacity: .6; }
 .rarita { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--tenue); }
 .r-noncomune .rarita { color: var(--verde); } .r-raro .rarita { color: var(--blu-chiaro); } .r-epico .rarita { color: var(--viola); } .r-leggendario .rarita { color: var(--oro); }

@@ -2,7 +2,7 @@
    Tutto resta sul telefono (localStorage), funziona offline. */
 'use strict';
 
-const VERSIONE_APP = '3.1.0';
+const VERSIONE_APP = '3.2.0';
 const CHIAVE = 'cp-dati';
 const IMP_DEFAULT = {
   elastici: ['Molto spesso', 'Spesso', 'Medio', 'Sottile', 'Senza elastico'],
@@ -112,15 +112,18 @@ function scalaDi(s) {
   }
   return [...m].map(([kg, d]) => ({ kg, d })).sort((x, y) => x.kg - y.kg);
 }
+/* Manubri della palestra: di 1 kg in 1 kg fino a 10, poi di 2,5 in 2,5 (12,5 · 15 · 17,5 …) */
+const MANUBRI = [...Array.from({ length: 10 }, (_, i) => i + 1), ...Array.from({ length: 20 }, (_, i) => 12.5 + i * 2.5)].map(kg => ({ kg }));
+const scalaPesi = s => s.attrezzo === 'manubri' && !s.carico ? MANUBRI : scalaDi(s);
 /* Il peso subito sopra (dir 1) o subito sotto (dir -1) */
 function pesoAccanto(s, kg, dir) {
-  const sc = scalaDi(s);
+  const sc = scalaPesi(s);
   if (!sc) return Math.max(0, Math.round((kg + dir * passoDi(s)) * 100) / 100);
   const x = dir > 0 ? sc.find(p => p.kg > kg + 0.01) : sc.filter(p => p.kg < kg - 0.01).pop();
   return x ? x.kg : kg;
 }
 function pesoMontabile(s, kg) {
-  const sc = scalaDi(s);
+  const sc = scalaPesi(s);
   return sc ? sc.reduce((m, p) => Math.abs(p.kg - kg) < Math.abs(m.kg - kg) ? p : m).kg : arrot(kg, passoDi(s));
 }
 
@@ -166,10 +169,9 @@ function valuta(rif, s, nSerie = s.serie) {
   const moltoFacile = rif.every(x => x.sens === 'facile') || rif.every(x => x.rip >= s.ripMax + 3);
   return { deficit, completo, duro, duriTanti, oltre, moltoFacile };
 }
-/* Un «passo» di peso: manubri 1–2 kg, bilancieri e macchine come da scheda */
+/* Un «passo» di peso: manubri 1 kg fino a 10 poi 2,5, bilancieri piccoli con i dischi veri, il resto come da impostazioni */
 function passoPeso(s, kg, dir) {
-  if (scalaDi(s)) return Math.abs(pesoAccanto(s, kg, dir) - kg);
-  if (s.attrezzo === 'manubri') return (dir > 0 ? kg >= 10 : kg > 10) ? 2 : 1;
+  if (scalaPesi(s)) return Math.abs(pesoAccanto(s, kg, dir) - kg) || (kg >= 10 ? 2.5 : 1);
   return passoDi(s) || 2.5;
 }
 const RIR = { facile: 4, giusto: 2, duro: 0.5 };
@@ -183,11 +185,11 @@ function calibra(id) {
     if (rir == null) { if (x.rip < s.ripMin) rir = 0; else return null; }
     const e1 = x.kg * (1 + (x.rip + rir) / 30);                       // forza stimata
     const obiettivo = e1 / (1 + (s.ripMax + (primeSettimane() ? 2.5 : 2)) / 30);
-    const tondo = s.attrezzo === 'manubri' ? (obiettivo >= 4 ? 1 : 0.5) : passoDi(s);
-    let k = Math.max(0, scalaDi(s) ? pesoMontabile(s, obiettivo) : Math.round(obiettivo / tondo) * tondo);
+    const tondo = passoDi(s);
+    let k = Math.max(0, scalaPesi(s) ? pesoMontabile(s, obiettivo) : Math.round(obiettivo / tondo) * tondo);
     const passo = passoPeso(s, x.kg, Math.sign(k - x.kg) || 1);
     k = Math.min(x.kg + 3 * passo, Math.max(x.kg - 3 * passo, k));
-    if (scalaDi(s)) k = pesoMontabile(s, k);
+    if (scalaPesi(s)) k = pesoMontabile(s, k);
     if (Math.abs(k - x.kg) < passo * 0.75) return { ok: true, testo: 'Peso giusto: tienilo così ✓' };
     // se le ripetizioni le hai fatte tutte, non si scende: al limite va bene
     if (k < x.kg && x.rip >= s.ripMin) return { ok: true, testo: 'Al limite ma le hai fatte tutte: tieni questo peso ✓' };
@@ -218,7 +220,10 @@ function suggerisci(id, storico = dati.storico) {
       return { kg: s.inizio || 10, msg: `Da provare: scegli un peso con cui fai ${s.ripMin}–${s.ripMax} ripetizioni${s.ripNota ? " " + s.ripNota : ""} e ne avresti ancora 2. Peso di partenza indicativo: ${fk(s.inizio || 10)} kg.`, cl: '' };
     }
     const kgRif = last.serie[last.serie.length - 1].kg;   // il peso a cui sei arrivato
-    const rif = last.serie.filter(x => x.kg === kgRif);
+    // Le serie fatte a un peso PIÙ ALTO contano anche loro (es. 12×10 poi 10×12, 10×12): si convertono nelle
+    // ripetizioni che varrebbero al peso di riferimento (Epley), così chi parte pesante e poi scala non resta fermo.
+    const rif = last.serie.filter(x => x.kg >= kgRif - 0.01).map(x => x.kg > kgRif + 0.01 && kgRif > 0
+      ? Object.assign({}, x, { rip: Math.max(x.rip, Math.floor((x.kg * (1 + x.rip / 30) / kgRif - 1) * 30)) }) : x);
     const nS = (spec(id, last.giorno) || s).serie;          // serie previste quel giorno
     const v = valuta(rif, s, nS);
     const base = `Ultima volta (${quando}): ${serieTxt(last.serie, s)}.`;
@@ -858,6 +863,8 @@ function vRiposo() {
   else h += cartaDolori(id);
   h += e.nota ? `<button class="nota-es" data-a="nota-es" data-id="${id}">📝 ${esc(e.nota)}</button>`
     : `<div class="azioni-sec" style="margin-top:6px"><button data-a="nota-es" data-id="${id}">📝 Scrivi una nota su questo esercizio</button></div>`;
+  // «Come si fa» anche nel recupero (richiesta di Umberto): l'esercizio in corso, o il prossimo se questo è finito
+  if (!finito) h += `<div class="azioni-sec"><button data-a="anteprima-es" data-id="${eid}">📖 Come si fa: ${esc(s.nome)}</button></div>`;
 
   // cosa viene dopo
   h += `<div class="prossima">`;
@@ -875,7 +882,8 @@ function vRiposo() {
       const nid = se.ordine[nx], ns = specS(idEff(nid));
       h += `<div class="etichetta">Prossimo esercizio</div><b style="font-size:19px">${esc(ns.nome)}</b>
         <div class="tenue">${obiettivoTxt(idEff(nid), suggerisci(idEff(nid)))}</div>
-        <div class="piccolo" style="margin-top:6px">🛠 ${esc(ns.tecnica.prepara[0])}</div></div>
+        <div class="piccolo" style="margin-top:6px">🛠 ${esc(ns.tecnica.prepara[0])}</div>
+        <div class="azioni-sec" style="margin-top:8px"><button data-a="anteprima-es" data-id="${idEff(nid)}">📖 Come si fa: ${esc(ns.nome)}</button></div></div>
         <button class="btn primario enorme" data-a="riposo-fine">Vai: ${esc(ns.nome)}</button>`;
     }
     if (s.serieMax && e.serie.length < s.serieMax) h += `<button class="btn" data-a="aggiungi-serie">+ Fai il ${e.serie.length + 1}° giro</button>`;
@@ -1115,7 +1123,7 @@ function vImpostazioni() {
       <div class="campo"><span>Trap bar (kg)</span><input type="number" inputmode="decimal" data-imp="trapbar" value="${i.trapbar}"></div>
       <div class="campo"><span>Bilanciere del military press (kg)<br><span class="tenue piccolo">dischi da 5 · 2,5 · 1,75</span></span><input type="number" inputmode="decimal" data-imp="bilanciereCorto" value="${i.bilanciereCorto}"></div>
       <div class="campo"><span>Sbarra a zig zag, curl e French (kg)<br><span class="tenue piccolo">dischi da 5 · 2,5 · 1,75</span></span><input type="number" inputmode="decimal" data-imp="bilanciereEz" value="${i.bilanciereEz}"></div></div>
-    <div class="carta"><h2>Salti di peso</h2><div class="tenue piccolo">Il salto più piccolo che puoi fare nella tua palestra. Bilanciere: 2 × il disco più piccolo (dischi da 2,5 → 5 kg). Macchine e cavi: di quanto sale il pacco pesi. I manubri vanno da 1 a 2 kg.</div>
+    <div class="carta"><h2>Salti di peso</h2><div class="tenue piccolo">Il salto più piccolo che puoi fare nella tua palestra. Bilanciere: 2 × il disco più piccolo (dischi da 2,5 → 5 kg). Macchine e cavi: di quanto sale il pacco pesi. I manubri vanno di 1 kg fino a 10, poi di 2,5 kg (12,5 · 15 · 17,5…).</div>
       <div class="campo"><span>Bilanciere e trap bar (kg)</span><input type="number" inputmode="decimal" data-imp="saltoBilanciere" value="${i.saltoBilanciere}"></div>
       <div class="campo"><span>Macchine e cavi (kg)</span><input type="number" inputmode="decimal" data-imp="saltoMacchina" value="${i.saltoMacchina}"></div></div>
     <div class="carta"><h2>📤 Export e analisi</h2><div class="tenue piccolo">I dati stanno solo su questo telefono. Ogni settimana: <b>Esporta</b> → «Salva su Drive» (cartella Palestra) → chiedi a Claude l'analisi. Claude ti rimanda un file <i>analisi_…json</i>: aprilo con <b>Importa</b> e lo trovi in Statistiche.</div>

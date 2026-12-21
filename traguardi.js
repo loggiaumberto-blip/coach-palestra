@@ -596,16 +596,16 @@ function vProgressi() {
   const tot = TRAGUARDI.L.length, n = TRAGUARDI.L.filter(t => sbl[t.id]).length;
   const dataBreve = t => new Date(t).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' });
   let h = `<div class="testata"><h1>Progressi</h1></div>${pannelloGrado()}
-    <div class="carta riassunto-trag"><div class="riga"><div class="cresci"><div class="etichetta">Traguardi</div><b class="num grande-num">${n}<small class="tenue"> / ${tot}</small></b></div><span class="trofeo-grande">🏆</span></div>
+    <div class="carta riassunto-trag"><div class="riga"><div class="cresci"><div class="etichetta">Traguardi</div><b class="num grande-num">${n}<small class="tenue"> / ${tot}</small></b></div>${medagliaTraguardo('leggendario', true, 52)}</div>
       <div class="barra-prog"><i style="width:${(100 * n / tot).toFixed(1)}%"></i></div>
       <div class="chip-riga">${Object.entries(TRAGUARDI.RARITA).map(([k, v]) => `<span class="chip r-${k}">${v} ${TRAGUARDI.L.filter(t => t.rarita === k && sbl[t.id]).length}/${TRAGUARDI.L.filter(t => t.rarita === k).length}</span>`).join('')}</div></div>`;
   const recenti = TRAGUARDI.L.filter(t => sbl[t.id]).sort((a, b) => sbl[b.id] - sbl[a.id]).slice(0, 3);
   const vicini = TRAGUARDI.L.filter(t => !t.nascosto && !sbl[t.id] && res[t.id].pct > 0 && res[t.id].txt).sort((a, b) => res[b.id].pct - res[a.id].pct).slice(0, 3);
   const riga = (t, apri) => {
     const r = res[t.id], ok = sbl[t.id];
-    if (!ok && t.nascosto) return `<div class="trag-riga segreto"><span class="trag-ico">❓</span><span class="cresci"><b>Traguardo segreto</b><br><span class="tenue piccolo">Continua ad allenarti per scoprirlo.</span></span></div>`;
-    return `<div class="trag-riga ${ok ? 'sbloccato' : 'bloccato'} r-${t.rarita}"><span class="trag-ico">${t.icona}</span><span class="cresci"><b>${esc(t.nome)}</b> <span class="rarita">${TRAGUARDI.RARITA[t.rarita]}</span><br><span class="tenue piccolo">${esc(t.desc)}</span>
-      ${ok ? `<div class="data-sbl">✓ ${dataBreve(ok)}</div>` : r.attesa ? `<div class="attesa">⏸ ${esc(r.attesa)}</div>` : r.txt ? `<div class="barra-prog piccola"><i style="width:${(100 * r.pct).toFixed(0)}%"></i></div><div class="tenue piccolo num">${esc(r.txt)}</div>` : ''}</span></div>`;
+    if (!ok && t.nascosto) return `<div class="trag-riga segreto"><span class="trag-ico">${medagliaTraguardo(null, false)}</span><span class="cresci"><b>Traguardo segreto</b><br><span class="tenue piccolo">Continua ad allenarti per scoprirlo.</span></span></div>`;
+    return `<div class="trag-riga ${ok ? 'sbloccato' : 'bloccato'} r-${t.rarita}"><span class="trag-ico">${medagliaTraguardo(t.rarita, !!ok)}</span><span class="cresci"><b>${esc(t.nome)}</b> <span class="rarita">${TRAGUARDI.RARITA[t.rarita]}</span><br><span class="tenue piccolo">${esc(t.desc)}</span>
+      ${ok ? `<div class="data-sbl">✓ ${dataBreve(ok)}</div>` : r.attesa ? `<div class="attesa">In pausa: ${esc(r.attesa)}</div>` : r.txt ? `<div class="barra-prog piccola"><i style="width:${(100 * r.pct).toFixed(0)}%"></i></div><div class="tenue piccolo num">${esc(r.txt)}</div>` : ''}</span></div>`;
   };
   if (recenti.length) h += `<h3 class="etichetta sezione">Ultimi sbloccati</h3><div class="carta">${recenti.map(t => riga(t)).join('')}</div>`;
   if (vicini.length) h += `<h3 class="etichetta sezione">Quasi fatti</h3><div class="carta">${vicini.map(t => riga(t)).join('')}</div>`;
@@ -614,7 +614,7 @@ function vProgressi() {
     const lista = TRAGUARDI.L.filter(t => t.cat === cat);
     const k = lista.filter(t => sbl[t.id]).length;
     const ord = lista.slice().sort((a, b) => (!!sbl[b.id] - !!sbl[a.id]) || (sbl[a.id] && sbl[b.id] ? sbl[a.id] - sbl[b.id] : (res[b.id].pct - res[a.id].pct)));
-    h += `<details class="carta categoria"><summary><span class="cat-ico">${ic}</span><span class="cresci"><b>${esc(nome)}</b><div class="barra-prog piccola"><i style="width:${(100 * k / lista.length).toFixed(0)}%"></i></div></span><span class="num tenue">${k}/${lista.length}</span></summary>${ord.map(t => riga(t)).join('')}</details>`;
+    h += `<details class="carta categoria"><summary><span class="cresci"><b>${esc(nome)}</b><div class="barra-prog piccola"><i style="width:${(100 * k / lista.length).toFixed(0)}%"></i></div></span><span class="num tenue">${k}/${lista.length}</span></summary>${ord.map(t => riga(t)).join('')}</details>`;
   }
   return h + `<div class="tenue piccolo" style="text-align:center;margin:14px 0">Un traguardo sbloccato resta tuo per sempre.</div>`;
 }
