@@ -1,0 +1,104 @@
+/* Coach Palestra – materiali dei gradi (scelti da Umberto il 21/12: «metalli», e ogni + un po' meglio).
+   F ferro arrugginito · E ferro · D bronzo (D+ lucido) · C argento (C+ lucido) · B titanio (B+ lucido)
+   A smeraldo (A+ con riflesso che passa, A++ che brilla) · S oro (S+ con scintille) · S++ olografico.
+   La lettera prende il colore del grado (--tinta: F rosso → A verde → S oro). */
+
+.badge-grado[class*=" m-"] {
+  position: relative; overflow: hidden; isolation: isolate;
+  --luce: 0; --grana: .10;
+  background: linear-gradient(145deg, var(--m2) 0%, var(--m1) 55%, var(--m3) 100%);
+  border-color: var(--tinta, var(--linea));
+}
+.badge-grado b { position: relative; z-index: 3; font-weight: 900; }
+.badge-grado[class*=" m-"] b { color: var(--tinta, var(--testo)); text-shadow: 0 1px 2px rgba(0, 0, 0, .85), 0 0 1px rgba(0, 0, 0, .9); }
+
+/* grana / spazzolatura del metallo */
+.badge-grado[class*=" m-"]::before {
+  content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, var(--grana)) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, var(--grana)) 0 1px, transparent 1px 4px);
+  mix-blend-mode: overlay;
+}
+/* riflesso: fermo nei gradi bassi, poi sempre più forte, e da A+ in su passa sul badge */
+.badge-grado[class*=" m-"]::after {
+  content: ''; position: absolute; inset: -40% -60%; z-index: 2; pointer-events: none;
+  background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, var(--luce)) 48%, rgba(255, 255, 255, calc(var(--luce) * .35)) 52%, transparent 62%);
+  transform: translateX(-12%);
+}
+
+/* F – ferro arrugginito, ruvido */
+.m-f { --m1: #241d19; --m2: #4b382d; --m3: #6b3b22; --grana: .22; }
+.m-f::before { background:
+    radial-gradient(circle at 25% 30%, rgba(160, 82, 35, .45) 0 18%, transparent 19%),
+    radial-gradient(circle at 70% 75%, rgba(140, 70, 30, .40) 0 14%, transparent 15%),
+    repeating-linear-gradient(35deg, rgba(0, 0, 0, .25) 0 1px, transparent 1px 3px) !important; }
+/* E – ferro */
+.m-e { --m1: #202429; --m2: #4d535b; --m3: #2d3137; --grana: .16; --luce: .06; }
+/* D – bronzo opaco, D+ lucido */
+.m-d { --m1: #34210f; --m2: #865627; --m3: #573717; --grana: .14; --luce: .12; }
+.m-dp { --m1: #3c2610; --m2: #b67d3d; --m3: #6a4219; --grana: .08; --luce: .30; }
+/* C – argento opaco, C+ lucido */
+.m-c { --m1: #353a41; --m2: #959ea8; --m3: #575e67; --grana: .12; --luce: .16; }
+.m-cp { --m1: #3b4048; --m2: #d0d8e1; --m3: #646c76; --grana: .05; --luce: .36; }
+/* B – titanio, B+ lucido */
+.m-b { --m1: #222b35; --m2: #8aa0b4; --m3: #47586a; --grana: .10; --luce: .22; }
+.m-bp { --m1: #233040; --m2: #b5cde3; --m3: #4f6782; --grana: .04; --luce: .42; }
+/* A – smeraldo sfaccettato */
+.m-a, .m-ap, .m-app {
+  --m1: #053b2c; --m2: #2fd59a; --m3: #0b6b4c; --grana: 0; --luce: .35;
+  background:
+    conic-gradient(from 30deg at 50% 50%, #0b6b4c, #2fd59a 12%, #075a40 25%, #18a777 40%, #053b2c 55%, #22c58b 70%, #0a5c43 85%, #0b6b4c) !important;
+}
+.m-a::before, .m-ap::before, .m-app::before { background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .18), transparent 60%) !important; mix-blend-mode: screen; }
+.m-a b, .m-ap b, .m-app b { color: #ecfdf5 !important; text-shadow: 0 0 6px rgba(52, 211, 153, .9), 0 1px 2px rgba(0, 0, 0, .9) !important; }
+.m-ap { --luce: .5; }
+.m-app { --luce: .6; box-shadow: 0 0 12px rgba(52, 211, 153, .45); animation: pulsa-verde 2.8s ease-in-out infinite; }
+/* S – oro lucido, S+ con scintille, S++ olografico */
+.m-s, .m-sp {
+  --m1: #6b4a06; --m2: #ffe38a; --m3: #b8860b; --grana: .04; --luce: .65;
+  background: linear-gradient(145deg, #fff1b8 0%, #f5c542 30%, #a87708 60%, #ffd45e 85%, #8a5f05 100%) !important;
+  box-shadow: 0 0 14px rgba(245, 197, 66, .45);
+}
+.m-s b, .m-sp b, .m-spp b { color: #fffbea !important; text-shadow: 0 0 6px rgba(255, 200, 40, .95), 0 1px 2px rgba(60, 35, 0, .95) !important; }
+.m-sp::before, .m-spp::before {
+  background:
+    radial-gradient(circle at 20% 25%, #fff 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 78% 30%, #fff 0 1px, transparent 2px),
+    radial-gradient(circle at 65% 80%, #fff 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 30% 75%, #fff 0 1px, transparent 2px) !important;
+  mix-blend-mode: normal; animation: scintille 2.2s ease-in-out infinite;
+}
+.m-spp {
+  --luce: .7;
+  background: conic-gradient(from 0deg, #ff7eb3, #ffd45e, #7cf5c0, #7ab8ff, #c38bff, #ff7eb3) !important;
+  box-shadow: 0 0 16px rgba(255, 212, 94, .55), 0 0 26px rgba(195, 139, 255, .35);
+  animation: olografico 6s linear infinite;
+}
+
+/* il riflesso che passa (da A+ in su) */
+.m-ap::after, .m-app::after, .m-s::after, .m-sp::after, .m-spp::after { animation: riflesso 3.2s ease-in-out infinite; }
+.m-s::after { animation-duration: 3.8s; }
+@keyframes riflesso { 0%, 55% { transform: translateX(-45%); } 85%, 100% { transform: translateX(45%); } }
+@keyframes pulsa-verde { 0%, 100% { box-shadow: 0 0 8px rgba(52, 211, 153, .35); } 50% { box-shadow: 0 0 18px rgba(52, 211, 153, .7); } }
+@keyframes scintille { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@keyframes olografico { to { filter: hue-rotate(360deg); } }
+.m-spp b { animation: olografico 6s linear infinite reverse; }
+
+/* scala dei gradi in Progressi: tutti i materiali in fila */
+.scala-gradi .badge-grado { margin: 0; min-width: 34px; height: 30px; font-size: 13px; border-radius: 8px; padding: 0 4px; }
+
+/* livelli dei reparti */
+.rep-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.rep-chip { background: var(--carta2); border: 1px solid var(--linea); border-radius: 999px; padding: 3px 9px; font-size: 13px; color: var(--tenue); }
+.rep-chip b { color: var(--testo); }
+.rep-riga .lv { font-weight: 900; color: var(--blu-chiaro); margin-left: 8px; }
+.rep-riga .su { margin-left: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .badge-grado, .badge-grado::before, .badge-grado::after, .badge-grado b { animation: none !important; }
+}
+.home-grado { display: block !important; }
+.home-grado > .riga { display: flex; align-items: center; }
+.home-grado .rep-chips { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.home-grado .rep-chip { padding: 3px 0; text-align: center; font-size: 12px; white-space: nowrap; }

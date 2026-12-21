@@ -169,6 +169,12 @@ const ANIM = (() => {
     B: { busto: -70, testa: -62, braccio: -60, avambraccio: -58, coscia: 70, tibia: 100, piede: 0, coscia2: 115, tibia2: 105, piede2: 0 },
     attrezzi: [{ t: 'cavo', da: [58, 116], a: 'mano' }, { t: 'puleggia', x: 58, y: 116 }, { t: 'fisso', da: [46, 20], a: [46, PAV], w: 6 }],
     fasi: ['Distendi in avanti e in alto', 'Torna dietro la testa lento'] };
+  // crunch al cavo in ginocchio: di fronte alla macchina, corda ai lati della testa, la schiena si arrotola e le anche restano quasi ferme
+  ES.crunchcavo = { ancora: ['ginocchio', 125, PAV - 5], lavora: ['busto'], tempi: [1.1, .8, 2, .4],
+    A: { busto: -72, testa: -70, braccio: -15, avambraccio: -160, coscia: 86, tibia: 180, piede: 180 },
+    B: { busto: 10, testa: 28, braccio: 100, avambraccio: -48, coscia: 78, tibia: 180, piede: 180 },
+    attrezzi: [{ t: 'cavo', da: [178, 6], a: 'mano' }, { t: 'puleggia', x: 178, y: 6 }, { t: 'fisso', da: [196, -16], a: [196, PAV], w: 6 }],
+    fasi: ['Arrotola giù + stringi 1"', 'Risali lento (2–3")'] };
 
   /* ---------- geometria ---------- */
   const pt = (o, a, l) => [o[0] + l * Math.cos(a * D), o[1] + l * Math.sin(a * D)];

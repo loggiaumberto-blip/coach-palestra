@@ -507,6 +507,65 @@ const TRAGUARDI = (() => {
   T('segreti', 'romanziere', '📖', 'Romanziere', 'Una nota di più di 300 caratteri', 'comune', c => {
     const r = c.d.storico.slice().sort((a, b) => a.inizio - b.inizio).find(r => (r.note || '').length > 300 || Object.values(r.esercizi).some(e => (e.nota || '').length > 300)); return R(r && r.inizio, 0, 0);
   }, true);
+  /* segreti aggiunti il 21/12 (sempre dal giorno zero, solo allenamenti validi; niente premi per dolore, massimali o allenarsi ogni giorno) */
+  const il = (r, mese, da, a = da) => { const d = new Date(r.inizio); return d.getMonth() === mese && d.getDate() >= da && d.getDate() <= a; };
+  T('segreti', 'natale', '🎄', 'Ho ho ho… squat!', 'Allenamento tra il 24 e il 26 dicembre', 'raro', c => primo(c, r => il(r, 11, 24, 26)), true);
+  T('segreti', 'san_silvestro', '🥂', 'Chiudi l\'anno in bellezza', 'Allenamento il 31 dicembre', 'raro', c => primo(c, r => il(r, 11, 31)), true);
+  T('segreti', 'san_valentino', '💘', 'Amore per il ferro', 'Allenamento il 14 febbraio', 'noncomune', c => primo(c, r => il(r, 1, 14)), true);
+  T('segreti', 'pi_greco', '🥧', 'Pi greco', 'Allenamento il 14 marzo (3,14)', 'noncomune', c => primo(c, r => il(r, 2, 14)), true);
+  T('segreti', 'halloween', '🎃', 'Dolcetto o squat?', 'Allenamento il 31 ottobre, ad Halloween', 'noncomune', c => primo(c, r => il(r, 9, 31)), true);
+  T('segreti', 'data_palindroma', '🪞', 'Data allo specchio', 'Allenamento in una data che si legge uguale al contrario (es. 7/2/27)', 'raro', c => primo(c, r => {
+    const d = new Date(r.inizio), s = `${d.getDate()}${d.getMonth() + 1}${String(d.getFullYear()).slice(2)}`; return s === [...s].reverse().join('');
+  }), true);
+  T('segreti', 'sette_in_punto', '⏰', 'Sveglia alle 7', 'Allenamento iniziato alle 7 in punto (± 5 minuti)', 'noncomune', c => primo(c, r => { const m = ora(r.inizio); return m >= 415 && m <= 425; }), true);
+  T('segreti', 'pausa_pranzo', '🥪', 'Pausa pranzo', 'Allenamento iniziato tra mezzogiorno e le 14', 'comune', c => primo(c, r => { const m = ora(r.inizio); return m >= 720 && m < 840; }), true);
+  T('segreti', 'weekend_pieno', '🛋️', 'Il divano può aspettare', 'Allenamento sia il sabato sia la domenica dello stesso fine settimana', 'comune', c => {
+    for (const r of c.av) { if (new Date(r.inizio).getDay() !== 6) continue; const g = giornoMs(r.inizio), dom = c.av.find(x => giornoMs(x.inizio) > g && giornoMs(x.inizio) - g < 1.5 * DAY); if (dom) return R(dom.inizio, 0, 0); }
+    return R(null, 0, 0);
+  }, true);
+  T('segreti', 'maratona_zen', '🧘', 'Maratona zen', 'Almeno 100 minuti e 22 serie, senza mai più di 8 minuti tra una serie e l\'altra', 'raro', c => primo(c, r => {
+    const ts = Object.values(r.esercizi).flatMap(e => e.serie.map(x => x.t)).filter(Number.isFinite).sort((a, b) => a - b);
+    if (ts.length < 22 || !(r.fine - r.inizio >= 100 * 60000)) return false;
+    for (let i = 1; i < ts.length; i++) if (ts[i] - ts[i - 1] > 8 * 60000) return false;
+    return true;
+  }), true);
+  T('segreti', 'cecchino', '🎯', 'Cecchino', 'Tutte le serie di un allenamento (almeno 15) segnate «giusta»: 2 in canna, né troppo né poco', 'raro', c => primo(c, r => {
+    const s = Object.values(r.esercizi).flatMap(e => e.serie.filter(x => !x.giro)); return s.length >= 15 && s.every(x => x.sens === 'giusto');
+  }), true);
+  T('segreti', 'sequenza_perfetta', '🧩', 'Sequenza perfetta', 'Upper 1 → Lower 1 → Upper 2 → Lower 2 in quest\'ordine, nella stessa settimana', 'raro', c => {
+    const ord = ['U1', 'L1', 'U2', 'L2'];
+    for (const w of c.sett) for (let i = 0; i + 3 < w.av.length; i++) if (ord.every((g, j) => w.av[i + j].giorno === g)) return R(w.av[i + 3].inizio, 0, 0);
+    return R(null, 0, 0);
+  }, true);
+  T('segreti', 'fenice', '🐦‍🔥', 'Fenice', 'Dopo uno stop di almeno 4 settimane, 4 settimane di fila con almeno 2 allenamenti', 'epico', c => {
+    for (let i = 1; i < c.av.length; i++) {
+      if (c.av[i].inizio - c.av[i - 1].inizio < 28 * DAY) continue;
+      const k = c.sett.findIndex(w => w.av.includes(c.av[i]));
+      if (k >= 0 && k + 3 < c.sett.length && c.sett.slice(k, k + 4).every(w => w.av.length >= 2)) return R(c.sett[k + 3].av[1].inizio, 0, 0);
+    }
+    return R(null, 0, 0);
+  }, true);
+  T('segreti', 'scala_1234', '🔢', '1-2-3-4', 'I kg sollevati in un allenamento sono cifre in scala (1.234, 2.345, 3.456…)', 'epico', c => {
+    const scale = ['1234', '2345', '3456', '4567', '5678', '6789', '12345', '23456', '34567'];
+    const i = c.vol.findIndex(v => scale.includes(String(Math.round(v)))); return R(i >= 0 && c.av[i].inizio, 0, 0);
+  }, true);
+  T('segreti', 'cifra_tonda', '💯', 'Cifra tonda', 'I kg sollevati in un allenamento sono un numero tondo esatto (es. 4.500 o 6.000)', 'raro', c => {
+    const i = c.vol.findIndex(v => v >= 1000 && Math.round(v) % 500 === 0); return R(i >= 0 && c.av[i].inizio, 0, 0);
+  }, true);
+  T('segreti', 'paparazzo', '📸', 'Paparazzo', 'Foto del fisico fatte 3 volte', 'noncomune', c => conta(Object.values(c.d.fotoFatte || {}).filter(t => t >= c.zero).sort((a, b) => a - b), 3), true);
+  T('segreti', 'lunedi_puntuale', '🗓️', 'Lunedì da manuale', '4 lunedì di fila con il peso segnato quella mattina', 'noncomune', c => {
+    const lun = c.pesate.filter(p => { const d = new Date(p.t); return d.getDay() === 1 && d.getHours() < 12; });
+    let run = 0, prec = null;
+    for (const p of lun) {
+      const s0 = inizioSett(p.t);
+      if (prec !== null && s0 === prec) continue;
+      run = prec !== null && Math.round((s0 - prec) / SETT) === 1 ? run + 1 : 1; prec = s0;
+      if (run >= 4) return R(p.t, 0, 0);
+    }
+    return R(null, 0, 0);
+  }, true);
+  T('segreti', 'studente_modello', '🧑‍🏫', 'Studente modello', 'Hai letto 3 analisi del coach', 'noncomune', c => conta(c.d.analisi.filter(a => a.letta).map(a => a.ricevuta || Date.parse(a.data) || 0).filter(t => t > 0).sort((a, b) => a - b), 3), true);
+  T('segreti', 'compleanno_coach', '🎂', 'Buon compleanno, Coach', 'Allenamento a un anno esatto dal giorno zero (± 3 giorni)', 'epico', c => primo(c, r => Math.abs(giornoMs(r.inizio) - giornoMs(c.zero + 365 * DAY)) <= 3 * DAY + 3600000), true);
 
   /* ---------- calcolo ---------- */
   function calcola(d) {

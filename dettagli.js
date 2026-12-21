@@ -189,6 +189,18 @@ SCHEDA.dettagli = {
     infortuni: [
       { zone: ['collo'], testo: 'Dolore al collo nel crunch: stai tirando la testa con le mani. Mani leggere, sguardo al soffitto.' },
       { zone: ['lombare'], testo: 'Dolore in basso alla schiena: nel crunch sali con tutta la schiena, nel plank la pancia cede. Movimento più corto; plank sulle ginocchia se serve.' }] },
+  addomecavo: { gruppo: 'Addome', anim: ['crunchcavo'], muscoli: ['addome'],
+    regola: ['Carrucola alta del tutto, attacco a corda.', 'Un tappetino o un asciugamano piegato sotto le ginocchia.', 'Il pacco pesi sale di 5 kg alla volta: parti leggero (circa 20 kg) e cerca un peso con cui arrivi a 10–15 ripetizioni controllate.'],
+    infortuni: [
+      { zone: ['lombare'], testo: 'Dolore in basso alla schiena (non la fatica dell\'addome): ti pieghi dalle anche o tiri di scatto con troppo peso. Togli 5 kg, sedere alto, arrotola solo la schiena e risali lento.' },
+      { zone: ['collo'], testo: 'Dolore al collo: stai tirando giù la testa con il mento o con le mani. Mani ferme ai lati della testa, la testa segue il busto.' },
+      { zone: ['ginocchio'], testo: 'Fastidio alle ginocchia appoggiate: metti un tappetino o un asciugamano piegato. Se fa male anche così, per oggi fai il crunch a terra.' },
+      { zone: ['anca'], testo: 'Senti tirare davanti all\'anca o all\'inguine: lavorano i muscoli dell\'anca perché il bacino si muove. Tieni il sedere fermo e alto.' }] },
+  addomeplank: { gruppo: 'Addome', anim: ['plank'], muscoli: ['addome'],
+    regola: ['Un tappetino a terra.'],
+    infortuni: [
+      { zone: ['lombare'], testo: 'Dolore in basso alla schiena: la pancia cede verso il basso. Stringi glutei e addome; se non basta, fai il plank sulle ginocchia.' },
+      { zone: ['spalla'], testo: 'Fastidio alle spalle: gomiti esattamente sotto le spalle e spingi il pavimento lontano con gli avambracci.' }] },
   addomeL2: { gruppo: 'Addome', anim: ['ginocchia', 'plank'], muscoli: ['addome', 'avambraccio'],
     regola: ['Sbarra delle trazioni; se non ci arrivi usa uno sgabello.'],
     infortuni: [

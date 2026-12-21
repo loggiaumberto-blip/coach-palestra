@@ -2,7 +2,7 @@
    Tutto resta sul telefono (localStorage), funziona offline. */
 'use strict';
 
-const VERSIONE_APP = '3.0.1';
+const VERSIONE_APP = '3.1.0';
 const CHIAVE = 'cp-dati';
 const IMP_DEFAULT = {
   elastici: ['Molto spesso', 'Spesso', 'Medio', 'Sottile', 'Senza elastico'],
@@ -31,6 +31,7 @@ function carica() {
   d.traguardi = d.traguardi || {}; // { id: data di sblocco in ms } – un traguardo non si perde mai
   pulisciTraguardi(d);
   d.fotoFatte = d.fotoFatte || {}; // settimane in cui le foto del fisico sono state fatte
+  d.promViste = Array.isArray(d.promViste) ? d.promViste : []; // chiavi dei promemoria già visti nella campanella (per il «!»)
   return d;
 }
 function salva() {
@@ -392,6 +393,7 @@ function render() {
   ANIM.avvia(); ANIM.inquadra();
 }
 const ICONE = {
+  campanella: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   progressi: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v1.5A3.5 3.5 0 0 1 16.5 10M7 5H4v1.5A3.5 3.5 0 0 0 7.5 10"/>',
   stats: '<path d="M3 21h18M6 17v-5M11 17V7M16 17v-8M21 17V4"/>',
@@ -420,7 +422,7 @@ function vHome() {
   const sett = dati.storico.filter(r => r.inizio >= inizioSettimana()).length;
   const ultimo = dati.storico[0];
   const oggi = new Date().toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
-  let h = `<div class="testata"><div class="cresci"><div class="sopratitolo">${esc(oggi)}</div><h1>Coach Palestra</h1></div><button class="pill" data-a="ricarica-app" title="Ricarica i file dell'app">v${VERSIONE_APP} ↻</button></div>`;
+  let h = `<div class="testata"><div class="cresci"><div class="sopratitolo">${esc(oggi)}</div><h1>Coach Palestra</h1></div><button class="pill" data-a="ricarica-app" title="Ricarica i file dell'app">v${VERSIONE_APP} ↻</button>${bottoneCampanella()}</div>`;
   if (typeof cartaHomeGrado === 'function') h += cartaHomeGrado();
   h += promemoria();
   if (S()) {
@@ -441,10 +443,7 @@ function vHome() {
     <div class="stat"><b>${ultimo ? giorniFa(ultimo.inizio) : '–'}</b><small>ultimo<br>allenamento</small></div></div>`;
   const nT = Object.keys(dati.traguardi).length;
   if (typeof TRAGUARDI !== 'undefined') h += `<button class="carta riga tocca" data-a="nav" data-v="progressi"><span class="icona-tondo oro">🏆</span><span class="cresci"><b>${nT} traguardi sbloccati</b><br><span class="tenue piccolo">${esc(prossimoTraguardoTxt())}</span></span><span class="freccia">›</span></button>`;
-  const nuova = dati.analisi.find(a => !a.letta);
-  if (nuova) h += `<button class="carta riga tocca bordo-blu" data-a="analisi-letta" data-id="${esc(nuova.id)}"><span class="icona-tondo">🧑‍🏫</span><span class="cresci"><b>Nuove note dal coach</b><br><span class="tenue piccolo">${esc(nuova.titolo || '')}</span></span><span class="freccia">›</span></button>`;
-  if (dati.storico.length && (!dati.ultimoExport || Date.now() - dati.ultimoExport > 7 * 86400000))
-    h += `<div class="banner blu riga"><span class="cresci">📤 <b>Export della settimana</b><br>Salvalo su Drive e chiedi a Claude l'analisi.</span><button class="btn primario stretto" data-a="esporta">Esporta</button></div>`;
+  // note del coach ed export della settimana: ora stanno nella campanella in alto
   if (primeSettimane()) h += `<div class="banner">🔰 <b>Prime 2 settimane:</b> chiudi ogni serie con 2–3 ripetizioni ancora in canna.</div>`;
   h += `<h3 class="etichetta sezione">Oppure scegli il giorno</h3><div class="giorni-lista">`;
   for (const k of SCHEDA.rotazione) {
@@ -484,26 +483,75 @@ function misureUnite(lista = dati.misure) {
   }
   return out;
 }
-function promemoria() {
-  const oggi = new Date(), dow = oggi.getDay(), s0 = inizioSettimana();
-  const k = Math.round((s0 - inizioSett(msGiornoZero())) / (7 * 86400000));
+/* ---------- PROMEMORIA E CAMPANELLA ----------
+   Tutti i promemoria stanno nella campanella in alto a destra della Home. In Home resta solo «peso e circonferenze», e solo il lunedì.
+   Il «!» rosso c'è quando un promemoria attivo non è ancora stato visto (aprendo la campanella diventano «visti»).
+   Chiavi: misure = una al giorno (lun–mer, finché non le segni), foto = una a settimana, export = una per ogni export scaduto, note del coach = una per analisi.
+   Visti ma non ancora fatti: la campanella mostra il numero in grigio, senza «!». Niente da fare: nessun segno. */
+const SETT_MS = 7 * 86400000;
+function settimanaN() { return Math.round((inizioSettimana() - inizioSett(msGiornoZero())) / SETT_MS); }
+function lunediN(j) { const d = new Date(inizioSett(msGiornoZero())); d.setDate(d.getDate() + 7 * j); return d.getTime(); }
+function statoMisure() {
+  const dow = new Date().getDay(), s0 = inizioSettimana(), k = settimanaN();
   const pesoFatto = dati.pesate.some(p => p.t >= s0);
   const circDue = k >= 0 && k % 2 === 0, circFatte = dati.misure.some(m => m.t >= s0 && CIRC.some(c => m[c] != null));
-  let h = '';
-  if ((dow >= 1 && dow <= 3) && (!pesoFatto || (circDue && !circFatte))) {
-    const conCirc = circDue && !circFatte;
-    const cosa = !pesoFatto && conCirc ? 'peso e circonferenze' : conCirc ? 'circonferenze' : 'pesati';
-    h += `<button class="carta promemoria tocca" data-a="misure"><div class="riga"><span class="icona-tondo">${conCirc ? '📏' : '⚖️'}</span><span class="cresci">
-      <span class="etichetta">${dow === 1 ? 'Lunedì mattina' : 'Da fare questa settimana'}</span><br><b class="grande">${dow === 1 ? 'Oggi: ' + cosa : cosa[0].toUpperCase() + cosa.slice(1)}</b></span><span class="freccia">›</span></div>
-      <div class="tenue piccolo" style="margin-top:6px">Appena alzato, dopo il bagno, prima di mangiare e bere.${conCirc ? ' Metro aderente alla pelle ma senza stringere.' : ''}</div></button>`;
-  }
-  if (k >= 0 && k % 4 === 0 && !dati.fotoFatte[s0]) {
-    h += `<div class="carta promemoria foto"><div class="riga"><span class="icona-tondo">📸</span><span class="cresci"><span class="etichetta">Ogni 4 settimane</span><br><b class="grande">Foto del fisico</b></span></div>
-      <details class="piccolo"><summary class="link">Come farle bene</summary><ul class="elenco-stretto"><li>Stessa luce e stesso posto ogni volta (meglio luce dall'alto o di fronte, non di lato).</li><li>La mattina, prima di mangiare, in costume o intimo.</li><li>3 pose rilassate: davanti, di lato, di schiena. Telefono all'altezza del petto, stessa distanza.</li><li>Le foto restano sul tuo telefono: l'app non le salva.</li></ul></details>
-      <button class="btn stretto" style="margin-top:8px" data-a="foto-fatte">✓ Fatte</button></div>`;
-  }
-  return h;
+  const conCirc = circDue && !circFatte;
+  return { dow, k, pesoFatto, circDue, circFatte, conCirc, attivo: dow >= 1 && dow <= 3 && (!pesoFatto || conCirc) };
 }
+function cartaMisure() {
+  const m = statoMisure(); if (!m.attivo) return '';
+  const cosa = !m.pesoFatto && m.conCirc ? 'peso e circonferenze' : m.conCirc ? 'circonferenze' : 'pesati';
+  return `<button class="carta promemoria tocca" data-a="misure"><div class="riga"><span class="icona-tondo">${m.conCirc ? '📏' : '⚖️'}</span><span class="cresci">
+    <span class="etichetta">${m.dow === 1 ? 'Lunedì mattina' : 'Da fare questa settimana'}</span><br><b class="grande">${m.dow === 1 ? 'Oggi: ' + cosa : cosa[0].toUpperCase() + cosa.slice(1)}</b></span><span class="freccia">›</span></div>
+    <div class="tenue piccolo" style="margin-top:6px">Appena alzato, dopo il bagno, prima di mangiare e bere.${m.conCirc ? ' Metro aderente alla pelle ma senza stringere.' : ''}</div></button>`;
+}
+function fotoDue() { const k = settimanaN(); return k >= 0 && k % 4 === 0 && !dati.fotoFatte[inizioSettimana()]; }
+function exportDue() { return dati.storico.length > 0 && (!dati.ultimoExport || Date.now() - dati.ultimoExport > SETT_MS); }
+/* elenco dei promemoria attivi: { chiave, html } */
+function promemoriaAttivi() {
+  const out = [];
+  const m = statoMisure();
+  if (m.attivo) out.push({ chiave: 'misure:' + isoGiorno(Date.now()), html: cartaMisure() });
+  if (fotoDue()) out.push({ chiave: 'foto:' + isoGiorno(inizioSettimana()), html: `<div class="carta promemoria foto"><div class="riga"><span class="icona-tondo">📸</span><span class="cresci"><span class="etichetta">Ogni 4 settimane</span><br><b class="grande">Foto del fisico</b></span></div>
+      <details class="piccolo"><summary class="link">Come farle bene</summary><ul class="elenco-stretto"><li>Stessa luce e stesso posto ogni volta (meglio luce dall'alto o di fronte, non di lato).</li><li>La mattina, prima di mangiare, in costume o intimo.</li><li>3 pose rilassate: davanti, di lato, di schiena. Telefono all'altezza del petto, stessa distanza.</li><li>Le foto restano sul tuo telefono: l'app non le salva.</li></ul></details>
+      <button class="btn stretto" style="margin-top:8px" data-a="foto-fatte">✓ Fatte</button></div>` });
+  for (const a of dati.analisi.filter(x => !x.letta)) out.push({ chiave: 'analisi:' + a.id, html: `<button class="carta riga tocca bordo-blu" data-a="analisi-letta" data-id="${esc(a.id)}"><span class="icona-tondo">🧑‍🏫</span><span class="cresci"><b>Nuove note dal coach</b><br><span class="tenue piccolo">${esc(a.titolo || '')}</span></span><span class="freccia">›</span></button>` });
+  if (exportDue()) out.push({ chiave: 'export:' + (dati.ultimoExport || 0), html: `<div class="banner blu riga"><span class="cresci">📤 <b>Export della settimana</b><br>Salvalo su Drive e chiedi a Claude l'analisi.</span><button class="btn primario stretto" data-a="esporta">Esporta</button></div>` });
+  return out;
+}
+/* in Home: solo «peso e circonferenze», solo il lunedì (la foto del fisico mai) */
+function promemoria() { return new Date().getDay() === 1 ? cartaMisure() : ''; }
+function bottoneCampanella() {
+  const att = promemoriaAttivi(), viste = dati.promViste || [];
+  const nuovi = att.filter(p => !viste.includes(p.chiave)).length;
+  const segno = nuovi ? `<span class="camp-punto">!</span>` : att.length ? `<span class="camp-num">${att.length}</span>` : '';
+  return `<button class="camp-btn${nuovi ? ' nuovo' : ''}" data-a="campanella" aria-label="Promemoria${att.length ? ': ' + att.length + (nuovi ? ', ' + nuovi + ' nuovi' : '') : ''}">${icona('campanella')}${segno}</button>`;
+}
+/* cosa arriva nei prossimi giorni (solo informazione, nessun «!») */
+function prossimiPromemoria() {
+  const m = statoMisure(), k = m.k, gg = t => new Date(t).toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' });
+  const out = [];
+  const lunPeso = m.pesoFatto || m.dow === 0 || m.dow > 3 ? lunediN(k + 1) : null;
+  if (lunPeso) out.push(['⚖️', 'Pesati', gg(lunPeso)]);
+  let jc = (m.circDue && !m.circFatte && m.dow >= 1 && m.dow <= 3) ? null : k + 1; if (jc !== null) { while (jc % 2) jc++; out.push(['📏', 'Circonferenze', gg(lunediN(Math.max(jc, 0)))]); }
+  let jf = fotoDue() ? null : k + 1; if (jf !== null) { jf = Math.max(jf, 0); while (jf % 4) jf++; out.push(['📸', 'Foto del fisico', gg(lunediN(jf))]); }
+  if (!exportDue() && dati.ultimoExport) out.push(['📤', 'Export per l\'analisi', gg(dati.ultimoExport + SETT_MS)]);
+  return out;
+}
+function foglioCampanella() {
+  const att = promemoriaAttivi();
+  dati.promViste = [...new Set([...(dati.promViste || []), ...att.map(p => p.chiave)])].slice(-60);
+  salva();
+  const pross = prossimiPromemoria();
+  apriFoglio(`<div class="campanella"><h2 style="margin:4px 0 2px">🔔 Promemoria</h2>
+    ${att.length ? `<div class="tenue piccolo" style="margin-bottom:8px">${att.length === 1 ? 'Una cosa da fare' : att.length + ' cose da fare'}</div>${att.map(p => p.html).join('')}`
+      : `<div class="camp-vuota"><div style="font-size:40px">✅</div><b class="camp-tit">Niente da fare</b><div class="tenue piccolo">Quando c'è qualcosa (peso, misure, foto, export, note del coach) qui compare un <b>!</b> rosso.</div></div>`}
+    ${pross.length ? `<h3 class="etichetta" style="margin-top:16px">In arrivo</h3>${pross.map(([ic, t, q]) => `<div class="voce"><span>${ic} ${esc(t)}</span><span class="tenue piccolo">${esc(q)}</span></div>`).join('')}` : ''}
+    <button class="btn" style="margin-top:14px" data-a="chiudi">Chiudi</button></div>`);
+  if (vista.nome === 'home') render();
+}
+/* se la campanella è aperta, la ridisegna (dopo «foto fatte», un export…) */
+function aggiornaCampanella() { if ($('#foglio .campanella')) foglioCampanella(); }
 function foglioMisure() {
   const oggi = isoGiorno(Date.now());
   const ultima = {};
@@ -523,7 +571,7 @@ function foglioMisure() {
 function prossimoTraguardoTxt() {
   try {
     const p = TRAGUARDI.vicino(dati);
-    return p ? `Il prossimo: ${p.icona} ${p.nome} (${p.cur}/${p.max})` : 'Guarda i tuoi trofei';
+    return p ? `Il prossimo: ${p.icona} ${p.nome} (${p.txt})` : 'Guarda i tuoi trofei';
   } catch (e) { return 'Guarda i tuoi trofei'; }
 }
 
@@ -1442,7 +1490,8 @@ const AZ = {
     else dati.misure = dati.misure.filter(m => m.t !== +d.t);
     salva(); foglioMisure(); render();
   },
-  'foto-fatte'() { dati.fotoFatte[inizioSettimana()] = Date.now(); salva(); render(); avviso('Foto fatte 📸 – restano sul tuo telefono'); },
+  'foto-fatte'() { dati.fotoFatte[inizioSettimana()] = Date.now(); salva(); render(); aggiornaCampanella(); avviso('Foto fatte 📸 – restano sul tuo telefono'); aggiornaTraguardi(true); },
+  campanella() { foglioCampanella(); },
   'giorno-zero'() {
     const v = $('#giorno-zero').value;
     if (!v) return;
@@ -1450,7 +1499,7 @@ const AZ = {
   },
   'festa-chiudi'() { $('#festa').classList.add('nascosto'); },
   'togli-modifiche'() { if (!confirm('Tornare a serie e ripetizioni della scheda originale?')) return; dati.modifiche = {}; salva(); render(); },
-  'analisi-letta'(d) { const a = dati.analisi.find(x => x.id === d.id); if (a) { a.letta = true; salva(); } vai('stats'); },
+  'analisi-letta'(d) { const a = dati.analisi.find(x => x.id === d.id); if (a) { a.letta = true; salva(); } chiudiFoglio(); vai('stats'); aggiornaTraguardi(true); },
   'trag-info'(d) { const el = document.querySelector(`[data-trag="${d.id}"]`); if (el) el.classList.toggle('aperto'); }
 };
 let modifica = { i: 0 }, ultimoSaltato = null;
@@ -1479,7 +1528,7 @@ async function esporta() {
   const contenuto = JSON.stringify({ app: 'coach-palestra', tipo: 'backup', versione: 3, versioneApp: VERSIONE_APP, esportato: new Date().toISOString(), profilo: dati.profilo, pesate: dati.pesate, misure: dati.misure,
     scheda: SCHEDA.nome, storico: dati.storico, impostazioni: dati.impostazioni, modifiche: dati.modifiche, override: dati.override, traguardi: dati.traguardi, esportazioni: dati.esportazioni.concat(ora),
     fotoFatte: dati.fotoFatte, analisiRicevute: dati.analisi.map(a => a.id), sessioneInCorso: dati.sessione }, null, 1);
-  const fatto = () => { dati.ultimoExport = ora; if (!dati.esportazioni.includes(ora)) dati.esportazioni.push(ora); salva(); if (vista.nome === 'home' || vista.nome === 'impostazioni') render(); aggiornaTraguardi(true); };
+  const fatto = () => { dati.ultimoExport = ora; if (!dati.esportazioni.includes(ora)) dati.esportazioni.push(ora); salva(); if (vista.nome === 'home' || vista.nome === 'impostazioni') render(); aggiornaCampanella(); aggiornaTraguardi(true); };
   const nome = `palestra_${oggi}`;
   const tenta = async (file) => { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Backup palestra' }); return true; } return false; };
   try {
@@ -1552,6 +1601,7 @@ function aggiornaTraguardi(mostra) {
   if (!nuovi.length) return [];
   for (const t of nuovi) dati.traguardi[t.id] = t.data;
   salva();
+  if (vista.nome === 'home' || vista.nome === 'progressi') render();   // il numero dei traguardi in Home si aggiorna subito
   // XP: const punti = nuovi.reduce((a, t) => a + TRAGUARDI.PUNTI[t.rarita], 0);  ← da collegare al livello quando ci sarà
   if (mostra) festa(nuovi);
   return nuovi;

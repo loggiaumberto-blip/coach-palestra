@@ -61,7 +61,8 @@ const SCHEDA = {
         'Affondi dinamici senza peso ×5 per gamba',
         'Caviglia al muro ×10 per lato'
       ],
-      esercizi: ['trapbar', 'affondi', 'legcurl', 'legext', 'polpacci', 'addomeL2']
+      // addome (21/12): crunch al cavo con il peso al posto delle ginocchia al petto, poi il plank
+      esercizi: ['trapbar', 'affondi', 'legcurl', 'legext', 'polpacci', 'addomecavo', 'addomeplank']
     },
 
     /* Giorni della scheda vecchia (fino al 20/12/2026): restano per lo storico */
@@ -778,8 +779,63 @@ const SCHEDA = {
         consiglio: 'Se senti più il ginocchio che la coscia (ti era successo il 23/11), prova l\'affondo all\'indietro: lavora gli stessi muscoli con meno stress sul ginocchio.'
       }
     },
+    addomecavo: {
+      nome: 'Crunch al cavo in ginocchio', tipo: 'kg', attrezzo: 'cavo',
+      serie: 3, ripMin: 10, ripMax: 15, recupero: 45, nuovo: 'al posto delle ginocchia al petto',
+      partenza: null, incremento: 5, passo: 5, inizio: 20,
+      tecnica: {
+        muscoli: 'Retto dell\'addome (la «tartaruga»), soprattutto quando arrotoli la schiena; gli obliqui aiutano. È un crunch con il peso: si può caricare, quindi l\'addome cresce come gli altri muscoli.',
+        prepara: [
+          'Carrucola in alto del tutto, attacco a corda.',
+          'Prendi la corda con le due mani e inginocchiati di fronte alla macchina, a mezzo metro circa (un tappetino o un asciugamano sotto le ginocchia).',
+          'Porta le mani con la corda ai lati della testa, all\'altezza della fronte o delle orecchie: restano lì per tutta la serie.',
+          'Sedere alto sopra le ginocchia (non seduto sui talloni), busto appena inclinato in avanti: il cavo deve essere già teso.'
+        ],
+        esegui: [
+          'Espira e arrotola la schiena verso il basso: porta le costole verso il bacino e la testa verso le ginocchia, come se ti chiudessi a riccio.',
+          'Le anche restano quasi ferme: il movimento lo fa la schiena che si arrotola, non il sedere che va indietro.',
+          'In fondo, con i gomiti verso le cosce, stringi l\'addome per 1 secondo.',
+          'Risali in 2–3 secondi srotolando la schiena finché senti allungare l\'addome; il peso non si appoggia mai sul pacco.'
+        ],
+        errori: [
+          'Sederti sui talloni e piegarti dalle anche: lavorano i muscoli dell\'anca e il peso ti tira giù, l\'addome fa poco. Il sedere resta alto, si arrotola solo la schiena.',
+          'Tirare con le braccia: le mani si staccano dalla testa e lavorano dorsali e tricipiti al posto dell\'addome. Mani incollate ai lati della testa.',
+          'Schiena rigida «a tavola»: senza arrotolare è solo un inchino, l\'addome non si accorcia e il carico va sulla schiena bassa. Pensa a guardarti l\'ombelico.',
+          'Peso troppo alto e strattoni: la schiena bassa si piega di scatto sotto carico, rischio di fastidio lombare. Movimento lento e controllato.',
+          'Lasciar risalire il peso di colpo: lo strattone tira la schiena all\'indietro e perdi proprio la parte che allunga l\'addome.',
+          'Tirare giù la testa con il mento: carichi il collo. La testa segue il busto, sguardo verso le ginocchia.'
+        ],
+        respiro: 'Espira tutta l\'aria mentre arrotoli giù (ti aiuta a chiudere le costole), inspira mentre risali.',
+        consiglio: 'Il pacco pesi sale di 5 kg: resta allo stesso peso finché arrivi a 15 ripetizioni in tutte e 3 le serie, poi sali. Se senti la schiena bassa invece dell\'addome, togli 5 kg e accorcia il movimento.'
+      }
+    },
+    addomeplank: {
+      nome: 'Addome: plank', tipo: 'circuito',
+      serie: 2, serieMax: 3, recupero: 30,
+      parti: [{ id: 'plank', nome: 'Plank', secondi: 30 }],
+      tecnica: {
+        muscoli: 'Muscoli profondi dell\'addome e obliqui, che tengono ferma la schiena; lavorano anche glutei e spalle.',
+        prepara: [
+          'Un tappetino, subito dopo il crunch al cavo. Un giro = 30" di plank, poi 30" di recupero. 2 giri (3 se ne hai voglia).'
+        ],
+        esegui: [
+          'Avambracci a terra con i gomiti sotto le spalle, piedi uniti o alla larghezza delle anche.',
+          'Corpo dritto dalla testa ai talloni: stringi glutei e addome, costole giù, sguardo al pavimento.',
+          'Spingi il pavimento lontano con gli avambracci e respira.'
+        ],
+        errori: [
+          'Pancia che cede verso il basso: la schiena bassa si inarca e regge tutto lei, rischio di fastidio lombare.',
+          'Sedere troppo alto: è più facile, ma l\'addome smette di lavorare.',
+          'Trattenere il fiato: la pressione sale e finisci prima.',
+          'Allungare il tempo a costo della forma: un plank storto allena la postura sbagliata.'
+        ],
+        respiro: 'Respiri corti e regolari, senza trattenere.',
+        consiglio: 'Un plank dritto per 30" vale più di uno storto per un minuto. Se tremi e la pancia scende, fermati: il giro vale lo stesso.'
+      }
+    },
+    /* tolto il 21/12 (Umberto non vuole alzare le gambe alla sbarra o alla spalliera): resta per lo storico */
     addomeL2: {
-      nome: 'Addome: ginocchia al petto + plank', tipo: 'circuito',
+      nome: 'Addome: ginocchia al petto + plank', tipo: 'circuito', vecchio: true,
       serie: 2, serieMax: 3, recupero: 30,
       parti: [
         { id: 'ginocchia', nome: 'Ginocchia al petto alla sbarra', rip: 10 },
