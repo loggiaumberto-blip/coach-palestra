@@ -1,6 +1,5 @@
 /* Coach Palestra – schermate di livello e grado (i calcoli sono in grado.js).
-   Stile «Ossidiana» scelto da Umberto il 21/12: il grado generale ha uno stemma con le ali
-   (dal bronzo lucido della F all'ossidiana con i bordi d'oro della S); reparti e statistiche
+   Il grado generale ha il logo «Art déco» scelto da Umberto il 22/12; reparti e statistiche
    hanno un badge semplice con il colore del grado (rosso → verde ad A → oro). Niente emoji. */
 const OPZ_GRADO = () => ({ scheda: SCHEDA });
 const NOMI_MUSCOLI = { petto: 'Petto', schiena: 'Schiena', spalle: 'Spalle', braccia: 'Braccia', gambe: 'Gambe', addome: 'Addome' };
@@ -8,98 +7,23 @@ const fmt1 = v => v == null ? '–' : String(v).replace('.', ',');
 const it = n => Math.round(n).toLocaleString('it-IT');
 const calcolaGrado = () => { try { return GRADO.calcola(dati, OPZ_GRADO()); } catch (e) { console.warn('grado', e); return null; } };
 
-/* ---------- stemma con le ali (solo per il grado generale) ---------- */
-const stemmaGrado = (() => {
-  // materiale di ogni lettera: scuro, medio, chiaro, bordo
-  const MAT = {
-    F: ['#3a1a07', '#a8591f', '#f5c189', '#ffdcae'],
-    E: ['#2a1308', '#7c4021', '#d99566', '#f0bf96'],
-    D: ['#17181b', '#4f4f55', '#bdb7b2', '#e6e0db'],
-    C: ['#10141a', '#46515e', '#c3cedb', '#eef3f8'],
-    B: ['#090d14', '#25303f', '#93a9c3', '#d2e2f4'],
-    A: ['#040507', '#1a1e24', '#6f7987', '#eef2f7'],
-    S: ['#030304', '#15171b', '#5a5446', '#f5d27a']
-  };
-  const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-  const mix = (a, b, t) => '#' + hex(a).map((x, i) => Math.round(x + (hex(b)[i] - x) * t).toString(16).padStart(2, '0')).join('');
-  const P2 = (x, y) => x.toFixed(1) + ',' + y.toFixed(1);
-
-  /* una piuma: base vicino alla placca, punta affilata, dorso curvo */
-  function piuma(bx, by, angDeg, L, w) {
-    const a = angDeg * Math.PI / 180, dx = Math.cos(a), dy = -Math.sin(a), nx = -dy, ny = dx;
-    const tx = bx + dx * L, ty = by + dy * L;
-    return {
-      d: `M${P2(bx - nx * w / 2, by - ny * w / 2)} C${P2(bx + dx * L * .38 - nx * w * 1.0, by + dy * L * .38 - ny * w * 1.0)} ${P2(tx - dx * L * .28 - nx * w * .5, ty - dy * L * .28 - ny * w * .5)} ${P2(tx, ty)} C${P2(tx - dx * L * .22 + nx * w * .12, ty - dy * L * .22 + ny * w * .12)} ${P2(bx + dx * L * .32 + nx * w * .42, by + dy * L * .32 + ny * w * .42)} ${P2(bx + nx * w / 2, by + ny * w / 2)}Z`,
-      rib: `M${P2(bx + dx * 4, by + dy * 4)} Q${P2(bx + dx * L * .45 - nx * w * .35, by + dy * L * .45 - ny * w * .35)} ${P2(bx + dx * L * .82 - nx * w * .1, by + dy * L * .82 - ny * w * .1)}`
-    };
+/* ---------- stemma (solo per il grado generale) ---------- */
+/* stemma del grado generale: i loghi «Art déco» scelti da Umberto il 22/12 (immagini in gradi/, ritagliate dalla
+   sua proposta 2), con un riflesso che passa sul logo e particelle che salgono: più il grado è alto, più sono. */
+const FILE_GRADO = { F: 'f', E: 'e', D: 'd', 'D+': 'd', C: 'c', 'C+': 'cp', B: 'b', 'B+': 'bp', A: 'a', 'A+': 'ap', 'A++': 'app', S: 's', 'S+': 'sp', 'S++': 'spp' };
+const PARTICELLE = [2, 3, 3, 4, 5, 6, 7, 8, 9, 11, 13, 14, 17, 22];
+function stemmaGrado(g) {
+  if (!FILE_GRADO[g]) g = 'F';
+  const t = GRADO.GRADI.findIndex(x => x[0] === g), S = g[0] === 'S', src = `gradi/${FILE_GRADO[g]}.webp`;
+  const col = S ? '#ffe08a' : GRADO.TINTE[t];
+  let part = '';
+  for (let i = 0; i < PARTICELLE[t]; i++) {
+    const r = k => ((Math.sin((i + 1) * 12.9898 * k + t * 78.233) * 43758.5453) % 1 + 1) % 1;   // posizioni fisse, non casuali a ogni disegno
+    part += `<i style="--x:${(8 + r(1) * 84).toFixed(1)}%;--y:${(30 + r(2) * 62).toFixed(1)}%;--d:${(r(3) * 4).toFixed(2)}s;--t:${(2.6 + r(4) * 2.4).toFixed(2)}s;--s:${(2 + r(5) * (t >= 8 ? 3 : 2)).toFixed(1)}px"></i>`;
   }
-
-  let uidStemma = 0;
-  const SENZA_MOTO = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function stemmaGrado(g) {
-    const TINTE = GRADO.TINTE, GRADI = GRADO.GRADI.map(x => x[0]);
-    if (!g || GRADI.indexOf(g) < 0) g = 'F';
-    const t = GRADI.indexOf(g), p = (g.match(/\+/g) || []).length, fam = g[0], S = fam === 'S', id = 'st' + (uidStemma++);
-    let [scuro, medio, chiaro, bordo] = MAT[fam];
-    chiaro = mix(chiaro, '#ffffff', p * .12); medio = mix(medio, chiaro, p * .08);
-    const n = [3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 6, 6, 6][t];
-    // ali a V che salgono già dalla F: la piuma più alta è la più lunga; con i gradi crescono numero, lunghezza e apertura
-    const L = 54 + t * 1.7, basso = 2 - t * .5, alto = 40 + t * .7;
-    const lunghe = [], corte = [];
-    for (let i = 0; i < n; i++) {
-      const f = n > 1 ? i / (n - 1) : 0;
-      lunghe.push(piuma(15, 13 - f * 13, basso + f * (alto - basso), L * (.72 + .4 * f), 16 - f * 3.5));
-    }
-    for (let i = 0; i < n - 1; i++) {
-      const f = (i + .5) / (n - 1);
-      corte.push(piuma(14, 11 - f * 11, basso + 3 + f * (alto - basso) * .92, L * (.46 + .2 * f), 17 - f * 3));
-    }
-    const coda = t >= 6 ? [piuma(12, 22, -28, 30 + t, 11), piuma(9, 25, -48, 24 + t * .8, 9)] : [];
-    const sc = .9 + t * .009;
-    const h = 34;
-    let s = `<svg class="stemma" aria-label="Grado ${g}" viewBox="-112 -90 224 172" xmlns="http://www.w3.org/2000/svg"><defs>
-      <linearGradient id="${id}a" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="${scuro}"/><stop offset=".6" stop-color="${medio}"/><stop offset="1" stop-color="${mix(medio, chiaro, .6)}"/></linearGradient>
-      <linearGradient id="${id}b" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="${mix(scuro, medio, .3)}"/><stop offset=".55" stop-color="${mix(medio, chiaro, .35)}"/><stop offset="1" stop-color="${chiaro}"/></linearGradient>
-      <linearGradient id="${id}p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${bordo}"/><stop offset=".45" stop-color="${mix(medio, bordo, .4)}"/><stop offset="1" stop-color="${scuro}"/></linearGradient>
-      <linearGradient id="${id}i" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a1d27"/><stop offset="1" stop-color="#07080c"/></linearGradient>
-      <linearGradient id="${id}o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".5" stop-color="#f5c542"/><stop offset="1" stop-color="#8a5f05"/></linearGradient>
-      <linearGradient id="${id}s" gradientUnits="userSpaceOnUse" x1="-170" y1="-40" x2="-70" y2="40"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="${S ? '#ffe9a8' : '#ffffff'}" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
-        <animateTransform attributeName="gradientTransform" type="translate" values="-60 0;300 0;300 0" keyTimes="0;.55;1" dur="${S ? 2.8 : 3.4}s" repeatCount="indefinite"/></linearGradient>
-      <radialGradient id="${id}h"><stop offset="0" stop-color="${S ? '#ffd45e' : TINTE[t]}" stop-opacity=".5"/><stop offset="1" stop-color="${S ? '#ffd45e' : TINTE[t]}" stop-opacity="0"/></radialGradient>
-      <radialGradient id="${id}r" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="100"><stop offset=".3" stop-color="#fff6d0" stop-opacity=".5"/><stop offset="1" stop-color="#ffe38a" stop-opacity="0"/></radialGradient>
-      <filter id="${id}g" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-    </defs>`;
-    if (g === 'S++') s += `<g><g>${Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6; return `<path d="M0,0 L${P2(Math.cos(a - .045) * 100, Math.sin(a - .045) * 100)} L${P2(Math.cos(a + .045) * 100, Math.sin(a + .045) * 100)}Z" fill="url(#${id}r)"/>`; }).join('')}<animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="18s" repeatCount="indefinite"/></g></g>`;
-    if (t >= 8) s += `<circle r="${54 + (t - 8) * 3}" fill="url(#${id}h)"/>`;
-    s += `<g transform="scale(${sc})">`;
-    const strato = (arr, fill, conRib) => arr.map(f => `<path d="${f.d}" fill="${fill}" stroke="${bordo}" stroke-width="${S ? 1.3 : .9}" stroke-opacity="${S ? .95 : .7}" stroke-linejoin="round"/>${conRib ? `<path d="${f.rib}" fill="none" stroke="${chiaro}" stroke-width=".8" stroke-opacity=".45" stroke-linecap="round"/>` : ''}`).join('');
-    for (const lato of [1, -1]) {
-      s += `<g transform="scale(${lato},1)">`;
-      s += strato(coda, `url(#${id}a)`, false);
-      s += strato(lunghe.slice().reverse(), `url(#${id}a)`, true);
-      s += strato(corte.slice().reverse(), `url(#${id}b)`, true);
-      if (p >= 1 || S) s += `<g fill="#fff" opacity="${S ? .08 : .05 + p * .04}">${corte.map(f => `<path d="${f.d}"/>`).join('')}</g>`;
-      if (p >= 2 || S) s += `<g fill="url(#${id}s)" style="mix-blend-mode:screen" opacity=".7">${lunghe.concat(corte).map(f => `<path d="${f.d}"/>`).join('')}</g>`;
-      s += `</g>`;
-    }
-    if (S) s += `<path d="M-22,-31 L-18,-50 L-10,-38 L-5,-56 L0,-42 L5,-56 L10,-38 L18,-50 L22,-31Z" fill="url(#${id}o)" stroke="#fff3c4" stroke-width=".8" filter="url(#${id}g)"/>`;
-    // placca: bordo in metallo, interno scuro, filo interno
-    s += `<path d="M0,${-h} L27,${-h * .48} L23,${h * .55} L0,${h} L-23,${h * .55} L-27,${-h * .48}Z" fill="url(#${id}p)" stroke="${bordo}" stroke-width="1"/>
-      <path d="M0,${-h + 5} L21.5,${-h * .48 + 3} L18.5,${h * .55 - 3} L0,${h - 5.5} L-18.5,${h * .55 - 3} L-21.5,${-h * .48 + 3}Z" fill="url(#${id}i)"/>
-      <path d="M0,${-h + 7.5} L19,${-h * .48 + 4.5} L16.5,${h * .55 - 4} L0,${h - 8} L-16.5,${h * .55 - 4} L-19,${-h * .48 + 4.5}Z" fill="none" stroke="${bordo}" stroke-opacity=".22" stroke-width=".7"/>`;
-    if (t >= 8) s += `<path d="M0,${h + 1} L7,${h + 10} L0,${h + 19} L-7,${h + 10}Z" fill="${S ? '#ffd45e' : '#34d399'}" stroke="#fff" stroke-opacity=".6" filter="url(#${id}g)"/>`;
-    s += `</g>`;
-    // lettera e «+» (rombi dentro la placca)
-    const yL = p ? 7 : 11;
-    s += `<text x="0" y="${yL}" text-anchor="middle" font-family="Segoe UI Black, Arial Black, system-ui, sans-serif" font-weight="900" font-size="${p ? 30 : 34}" fill="${TINTE[t]}" stroke="#05060a" stroke-width="1" paint-order="stroke"${p || S ? ` filter="url(#${id}g)"` : ''}>${fam}</text>`;
-    for (let k = 0; k < p; k++) { const x = (k - (p - 1) / 2) * 9, y = 17; s += `<path d="M${x},${y - 3.6} L${x + 3.6},${y} L${x},${y + 3.6} L${x - 3.6},${y}Z" fill="${TINTE[t]}" filter="url(#${id}g)"/>`; }
-    if (t >= 12) s += [[-62, -42, 0], [66, -32, .7], [-44, 34, 1.3], [52, 40, 2]].map(([x, y, d]) => `<path d="M${x},${y - 6} L${x + 1.6},${y - 1.6} L${x + 6},${y} L${x + 1.6},${y + 1.6} L${x},${y + 6} L${x - 1.6},${y + 1.6} L${x - 6},${y} L${x - 1.6},${y - 1.6}Z" fill="#fff"><animate attributeName="opacity" values="0;1;0" dur="2.2s" begin="${d}s" repeatCount="indefinite"/></path>`).join('');
-    s += `</svg>`;
-    return SENZA_MOTO ? s.replace(/<animate(Transform)?\b[^>]*\/>/g, '') : s;
-  }
-
-  return stemmaGrado;
-})();
+  return `<div class="stemma g${t}${S ? ' oro' : ''}" role="img" aria-label="Grado ${g}" style="--img:url(${src});--pc:${col};--giro:${(5.5 - t * 0.25).toFixed(2)}s">
+    <img src="${src}" alt="" draggable="false"><span class="lucido"></span>${g === 'D+' ? '<b class="piu-d">+</b>' : ''}<span class="particelle">${part}</span></div>`;
+}
 
 /* badge semplice: lettera con il colore del grado */
 function badgeGrado(s) {

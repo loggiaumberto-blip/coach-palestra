@@ -592,7 +592,9 @@ const TRAGUARDI = (() => {
 
 /* ================= PAGINA PROGRESSI ================= */
 function vProgressi() {
-  const res = TRAGUARDI.calcola(dati), sbl = dati.traguardi;
+  // i traguardi ancora coperti (carte da scoprire in Home) qui non compaiono come sbloccati
+  const res = TRAGUARDI.calcola(dati), coperti = new Set(dati.daSvelare || []);
+  const sbl = Object.fromEntries(Object.entries(dati.traguardi).filter(([id]) => !coperti.has(id)));
   const tot = TRAGUARDI.L.length, n = TRAGUARDI.L.filter(t => sbl[t.id]).length;
   const dataBreve = t => new Date(t).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' });
   let h = `<div class="testata"><h1>Progressi</h1></div>${pannelloGrado()}

@@ -29,6 +29,7 @@ function carica() {
   d.misure = d.misure || [];       // { t, vita, collo, spalle, petto, braccio, coscia } in cm (anche parziali)
   d.esportazioni = d.esportazioni || (d.ultimoExport ? [d.ultimoExport] : []);
   d.traguardi = d.traguardi || {}; // { id: data di sblocco in ms } – un traguardo non si perde mai
+  d.daSvelare = Array.isArray(d.daSvelare) ? d.daSvelare : []; // traguardi raggiunti ma ancora da scoprire (carte in Home)
   pulisciTraguardi(d);
   d.fotoFatte = d.fotoFatte || {}; // settimane in cui le foto del fisico sono state fatte
   d.promViste = Array.isArray(d.promViste) ? d.promViste : []; // chiavi dei promemoria già visti nella campanella (per il «!»)
@@ -446,8 +447,9 @@ function vHome() {
     <div class="stat"><b class="num">${sett}<small class="tenue">/4</small></b><small>questa settimana<br>(obiettivo 3–4)</small></div>
     <div class="stat"><b class="num">${dati.storico.filter(r => r.inizio >= msGiornoZero()).length}</b><small>allenamenti<br>dal giorno zero</small></div>
     <div class="stat"><b>${ultimo ? giorniFa(ultimo.inizio) : '–'}</b><small>ultimo<br>allenamento</small></div></div>`;
-  const nT = Object.keys(dati.traguardi).length;
-  if (typeof TRAGUARDI !== 'undefined') h += `<button class="carta riga tocca" data-a="nav" data-v="progressi"><span class="icona-tondo oro">🏆</span><span class="cresci"><b>${nT} traguardi sbloccati</b><br><span class="tenue piccolo">${esc(prossimoTraguardoTxt())}</span></span><span class="freccia">›</span></button>`;
+  const nS = daSvelare().length, nT = Object.keys(dati.traguardi).length - nS;
+  if (nS) h += `<button class="carta sblocca-carte tocca" data-a="svela"><span class="mazzo">${'<i></i>'.repeat(Math.min(3, nS))}</span><span class="cresci"><b>Sblocca ${nS === 1 ? 'il traguardo' : nS + ' traguardi'}</b><br><span class="piccolo">Tocca per scoprire ${nS === 1 ? 'la carta' : 'le carte'}</span></span><span class="freccia">›</span></button>`;
+  if (typeof TRAGUARDI !== 'undefined') h += `<button class="carta riga tocca" data-a="nav" data-v="progressi"><span class="trag-ico">${typeof medagliaTraguardo === 'function' ? medagliaTraguardo('leggendario', true, 34) : ''}</span><span class="cresci"><b>${nT} traguardi sbloccati</b><br><span class="tenue piccolo">${esc(prossimoTraguardoTxt())}</span></span><span class="freccia">›</span></button>`;
   // note del coach ed export della settimana: ora stanno nella campanella in alto
   if (primeSettimane()) h += `<div class="banner">🔰 <b>Prime 2 settimane:</b> chiudi ogni serie con 2–3 ripetizioni ancora in canna.</div>`;
   h += `<h3 class="etichetta sezione">Oppure scegli il giorno</h3><div class="giorni-lista">`;
@@ -576,8 +578,8 @@ function foglioMisure() {
 function prossimoTraguardoTxt() {
   try {
     const p = TRAGUARDI.vicino(dati);
-    return p ? `Il prossimo: ${p.icona} ${p.nome} (${p.txt})` : 'Guarda i tuoi trofei';
-  } catch (e) { return 'Guarda i tuoi trofei'; }
+    return p ? `Il prossimo: ${p.nome} (${p.txt})` : 'Guarda i tuoi traguardi';
+  } catch (e) { return 'Guarda i tuoi traguardi'; }
 }
 
 /* ---------- ANTEPRIMA ---------- */
@@ -968,7 +970,7 @@ function vFine() {
   // traguardi che si sbloccano salvando questo allenamento
   try {
     const nuovi = TRAGUARDI.nuovi(Object.assign({}, dati, { storico: [rec, ...dati.storico] }), dati.traguardi);
-    if (nuovi.length) h += `<div class="carta festa-carta"><h2>🎉 Traguardi sbloccati oggi</h2>${nuovi.map(t => `<div class="trag-riga sbloccato r-${t.rarita}"><span class="trag-ico">${t.icona}</span><span class="cresci"><b>${esc(t.nome)}</b><br><span class="tenue piccolo">${esc(t.desc)}</span></span></div>`).join('')}<div class="tenue piccolo" style="margin-top:6px">Si salvano con l'allenamento.</div></div>`;
+    if (nuovi.length) h += `<div class="carta festa-carta"><h2>${nuovi.length === 1 ? 'Un traguardo nuovo' : nuovi.length + ' traguardi nuovi'}</h2><div class="tenue piccolo">Salva l'allenamento: ${nuovi.length === 1 ? 'la carta ti aspetta' : 'le carte ti aspettano'} in Home, in «Sblocca traguardi».</div></div>`;
   } catch (e) { console.warn(e); }
   h += `<div class="carta"><h2>La prossima volta</h2>`;
   for (const id of se.ordine) {
@@ -1506,6 +1508,10 @@ const AZ = {
     imp().giornoZero = v; salva(); render(); avviso('Giorno zero: ' + v.split('-').reverse().join('/'));
   },
   'festa-chiudi'() { $('#festa').classList.add('nascosto'); },
+  svela() { apriCarte(); },
+  'carta-gira'() { giraCarta(); },
+  'carta-avanti'() { cartaAvanti(); },
+  'carte-chiudi'(d) { chiudiCarte(d.v); },
   'togli-modifiche'() { if (!confirm('Tornare a serie e ripetizioni della scheda originale?')) return; dati.modifiche = {}; salva(); render(); },
   'analisi-letta'(d) { const a = dati.analisi.find(x => x.id === d.id); if (a) { a.letta = true; salva(); } chiudiFoglio(); vai('stats'); aggiornaTraguardi(true); },
   'trag-info'(d) { const el = document.querySelector(`[data-trag="${d.id}"]`); if (el) el.classList.toggle('aperto'); }
@@ -1601,18 +1607,63 @@ function pulisciTraguardi(d) {
   const z = Date.parse(((d.impostazioni && d.impostazioni.giornoZero) || '2026-12-21') + 'T00:00:00');
   if (!isFinite(z)) return;
   for (const [id, t] of Object.entries(d.traguardi || {})) if (!(t >= z)) delete d.traguardi[id];
+  if (Array.isArray(d.daSvelare)) d.daSvelare = d.daSvelare.filter(id => d.traguardi[id]);
 }
 function aggiornaTraguardi(mostra) {
   pulisciTraguardi(dati);
   let nuovi = [];
   try { nuovi = TRAGUARDI.nuovi(dati, dati.traguardi); } catch (e) { console.warn('traguardi', e); return []; }
   if (!nuovi.length) return [];
-  for (const t of nuovi) dati.traguardi[t.id] = t.data;
+  for (const t of nuovi) { dati.traguardi[t.id] = t.data; if (!dati.daSvelare.includes(t.id)) dati.daSvelare.push(t.id); }
   salva();
   if (vista.nome === 'home' || vista.nome === 'progressi') render();   // il numero dei traguardi in Home si aggiorna subito
   // XP: const punti = nuovi.reduce((a, t) => a + TRAGUARDI.PUNTI[t.rarita], 0);  ← da collegare al livello quando ci sarà
-  if (mostra) festa(nuovi);
   return nuovi;
+}
+/* ---------- carte dei traguardi (Umberto, 22/12): i traguardi raggiunti restano coperti finché non li scopri
+   dalla Home; una carta alla volta, si gira toccandola, poi «Avanti»; scoperta, finisce nella pagina dei traguardi ---------- */
+function daSvelare() {
+  const ok = id => dati.traguardi[id] && typeof TRAGUARDI !== 'undefined' && TRAGUARDI.L.some(t => t.id === id);
+  return dati.daSvelare.filter(ok);
+}
+let carte = null;   // { lista: [traguardi], i, girata }
+function apriCarte() {
+  const ids = daSvelare();
+  if (!ids.length) return;
+  const per = id => TRAGUARDI.L.find(t => t.id === id);
+  const ordine = { comune: 0, noncomune: 1, raro: 2, epico: 3, leggendario: 4 };
+  carte = { lista: ids.map(per).sort((a, b) => ordine[a.rarita] - ordine[b.rarita]), i: 0, girata: false };   // le più rare alla fine
+  let el = $('#carte');
+  if (!el) { el = document.createElement('div'); el.id = 'carte'; document.body.appendChild(el); }
+  disegnaCarta();
+}
+function disegnaCarta() {
+  const el = $('#carte'), { lista, i, girata } = carte, t = lista[i], ultima = i === lista.length - 1;
+  const quando = new Date(dati.traguardi[t.id]).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
+  el.className = 'carte-velo';
+  el.innerHTML = `<div class="carte-conta">${i + 1} / ${lista.length}</div>
+    <div class="carta-trag ${girata ? 'girata' : ''} r-${t.rarita}" data-a="carta-gira">
+      <div class="faccia dorso"><div class="dorso-motivo"></div>${medagliaTraguardo(null, false, 96)}<b>Traguardo sbloccato</b><span>Tocca per scoprirlo</span></div>
+      <div class="faccia fronte"><div class="raggi"></div><div class="rarita-nome">${esc(TRAGUARDI.RARITA[t.rarita])}</div>${medagliaTraguardo(t.rarita, true, 112)}
+        <b class="nome">${esc(t.nome)}</b><div class="desc">${esc(t.desc)}</div><div class="quando">${quando}</div></div></div>
+    <div class="carte-azioni">${!girata ? '<button class="btn" data-a="carta-gira">Gira la carta</button>'
+      : ultima ? `<button class="btn primario" data-a="carte-chiudi" data-v="progressi">Vai ai traguardi</button><button class="btn" data-a="carte-chiudi">Chiudi</button>`
+      : `<button class="btn primario" data-a="carta-avanti">Avanti</button>`}</div>`;
+}
+function giraCarta() {
+  if (!carte || carte.girata) return;
+  carte.girata = true;
+  const t = carte.lista[carte.i];
+  dati.daSvelare = dati.daSvelare.filter(id => id !== t.id);   // scoperta: ora è nella pagina dei traguardi
+  salva();
+  const forte = t.rarita === 'epico' || t.rarita === 'leggendario';
+  vibra(forte ? [60, 40, 60, 40, 140] : [50, 30, 80]); bip(1320, .12); setTimeout(() => bip(forte ? 1980 : 1760, .18), 140);
+  disegnaCarta();
+}
+function cartaAvanti() { if (!carte) return; carte.i++; carte.girata = false; disegnaCarta(); }
+function chiudiCarte(dove) {
+  $('#carte')?.remove(); carte = null;
+  if (dove) vai(dove); else render();
 }
 let timerFesta;
 function festa(nuovi, titolo) {
@@ -1649,8 +1700,7 @@ render();
 // prima apertura della 3.0: i traguardi si calcolano dal giorno zero, con le date vere
 if (!dati.traguardiPronti) {
   dati.traguardiPronti = true;
-  const nuovi = aggiornaTraguardi(false);
+  aggiornaTraguardi();
   salva();
-  if (nuovi.length) { render(); festa(nuovi.sort((a, b) => b.data - a.data), `Hai già sbloccato ${nuovi.length} ${nuovi.length === 1 ? 'traguardo' : 'traguardi'}!`); }
-} else aggiornaTraguardi(true);
+} else aggiornaTraguardi();
 });

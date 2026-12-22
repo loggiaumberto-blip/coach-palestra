@@ -1,10 +1,10 @@
-/* Coach Palestra – stile «Ossidiana» per livello e gradi (scelto da Umberto il 21/12).
-   Grado generale: stemma con le ali (SVG disegnato da gradoui.js). Reparti e statistiche: badge con il colore del grado.
+/* Coach Palestra – livello e gradi.
+   Grado generale: logo «Art déco» (immagini in gradi/, scelte da Umberto il 22/12) con riflesso e particelle. Reparti e statistiche: badge con il colore del grado.
    Barre lineari, nessuna emoji. */
 
 .eroe-grado { background: radial-gradient(120% 90% at 20% 0%, #1a1e33 0%, var(--carta) 70%); border: 1px solid #262a45; }
 .eroe-riga { display: flex; align-items: center; gap: 6px; }
-.eroe-riga .stemma { width: 168px; flex: none; margin: -14px -8px -14px -16px; }
+.eroe-riga .stemma { width: 112px; flex: none; margin: -6px 8px -6px -2px; }
 .eroe-nome { font-size: 12px; color: #8a90b5; letter-spacing: 1px; font-weight: 600; }
 .lv-grande { font-size: 40px; font-weight: 900; line-height: 1; margin: 2px 0 10px; color: var(--testo); }
 .lv-grande small { font-size: 16px; color: #8a90b5; margin-right: 4px; font-weight: 800; }
@@ -41,7 +41,72 @@
 .scala-stemmi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 2px; margin-bottom: 10px; }
 .scala-stemmi div { text-align: center; border-radius: 14px; padding-bottom: 6px; }
 .scala-stemmi div.attuale { background: rgba(110, 168, 255, .08); outline: 1px solid rgba(110, 168, 255, .35); }
-.scala-stemmi .stemma { width: 100%; }
-.scala-stemmi small { display: block; font-size: 12px; color: #8a90b5; font-weight: 700; margin-top: -8px; letter-spacing: 1px; }
+.scala-stemmi .stemma { width: 78%; margin: 6px auto 0; }
+.scala-stemmi small { display: block; font-size: 12px; color: #8a90b5; font-weight: 700; margin-top: 2px; letter-spacing: 1px; }
 
 .avviso-grado { border-left: 3px solid var(--arancio); }
+
+/* logo del grado: immagine + riflesso che passa (solo sul logo, grazie alla maschera) + particelle */
+.stemma { position: relative; aspect-ratio: 100 / 120; isolation: isolate; }
+.stemma img { width: 100%; height: 100%; display: block; user-select: none; -webkit-user-drag: none;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--pc) 30%, transparent)); }
+.stemma .lucido { position: absolute; inset: 0; pointer-events: none;
+  -webkit-mask: var(--img) center / 100% 100% no-repeat; mask: var(--img) center / 100% 100% no-repeat;
+  background: linear-gradient(110deg, transparent 38%, rgba(255, 255, 255, .55) 48%, rgba(255, 255, 255, .85) 50%, rgba(255, 255, 255, .55) 52%, transparent 62%) no-repeat;
+  background-size: 300% 100%; mix-blend-mode: overlay; animation: st-lucido var(--giro) ease-in-out infinite; }
+.stemma.g8 .lucido, .stemma.g9 .lucido, .stemma.g10 .lucido, .stemma.oro .lucido { mix-blend-mode: screen; opacity: .8; }
+.stemma.oro img { filter: drop-shadow(0 0 10px rgba(255, 210, 90, .45)); }
+.stemma.g13 img { animation: st-pulsa 2.6s ease-in-out infinite; }
+@keyframes st-lucido { 0% { background-position: 120% 0; } 55%, 100% { background-position: -20% 0; } }
+@keyframes st-pulsa { 50% { filter: drop-shadow(0 0 16px rgba(255, 220, 120, .75)); } }
+.stemma .particelle { position: absolute; inset: -6% -10%; pointer-events: none; }
+.stemma .particelle i { position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s); border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle, #fff 0 30%, var(--pc) 60%, transparent 72%); box-shadow: 0 0 6px var(--pc);
+  animation: st-part var(--t) ease-in-out var(--d) infinite; }
+.stemma.oro .particelle i:nth-child(3n) { border-radius: 0; background: #fff8d8; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); width: calc(var(--s) * 2.2); height: calc(var(--s) * 2.2); box-shadow: none; }
+@keyframes st-part { 0% { opacity: 0; transform: translateY(6px) scale(.6); } 25% { opacity: 1; } 70% { opacity: .8; } 100% { opacity: 0; transform: translateY(-26px) scale(1.1); } }
+.stemma .piu-d { position: absolute; left: 63%; top: 33%; font: 900 18px/1 Georgia, serif; color: #f0a070; text-shadow: 0 0 4px #c2410c, 0 1px 0 #5a1a06; }
+@media (prefers-reduced-motion: reduce) { .stemma .lucido, .stemma .particelle i, .stemma.g13 img { animation: none; } .stemma .particelle { display: none; } }
+
+/* ---------- carte dei traguardi da scoprire ---------- */
+.sblocca-carte { display: flex !important; align-items: center; gap: 14px; width: 100%; text-align: left; color: var(--testo); font: inherit;
+  border: 1px solid #8a7020; background: linear-gradient(120deg, #2a220a, var(--carta) 75%); box-shadow: 0 0 18px rgba(245, 197, 66, .18); animation: sbl-pulsa 2.4s ease-in-out infinite; }
+.sblocca-carte b { font-size: 17px; color: #ffd45e; }
+.sblocca-carte .mazzo { position: relative; width: 44px; height: 54px; flex: none; }
+.sblocca-carte .mazzo i { position: absolute; inset: 0; border-radius: 7px; border: 1.5px solid #c9a441; background: repeating-linear-gradient(45deg, #3a2d0c 0 5px, #2a210a 5px 10px); }
+.sblocca-carte .mazzo i:nth-child(2) { transform: rotate(-9deg) translateX(-4px); }
+.sblocca-carte .mazzo i:nth-child(3) { transform: rotate(9deg) translateX(4px); }
+@keyframes sbl-pulsa { 50% { box-shadow: 0 0 28px rgba(245, 197, 66, .38); } }
+
+.carte-velo { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 20px;
+  background: radial-gradient(80% 60% at 50% 45%, rgba(40, 34, 70, .96), rgba(5, 6, 12, .97)); animation: velo-in .3s ease-out; }
+.carte-conta { color: #8a90b5; font-weight: 800; letter-spacing: 2px; font-size: 13px; }
+.carta-trag { --c: #aab2c0; position: relative; width: min(290px, 78vw); aspect-ratio: 5 / 7; perspective: 1200px; cursor: pointer; animation: carta-in .45s cubic-bezier(.2, 1.3, .4, 1); }
+.carta-trag.r-noncomune { --c: #4ade80; } .carta-trag.r-raro { --c: #38bdf8; } .carta-trag.r-epico { --c: #a78bfa; } .carta-trag.r-leggendario { --c: #f5c542; }
+.carta-trag .faccia { position: absolute; inset: 0; border-radius: 20px; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 22px 18px; text-align: center;
+  transition: transform .7s cubic-bezier(.3, 1.2, .4, 1); }
+.carta-trag .dorso { background: linear-gradient(160deg, #23263d, #10121f); border: 2px solid #3d4263; color: #c9cde6; }
+.carta-trag .dorso b { font-size: 18px; } .carta-trag .dorso span { font-size: 13px; color: #8a90b5; }
+.carta-trag .dorso-motivo { position: absolute; inset: 10px; border-radius: 14px; border: 1px solid #3d4263; background: repeating-linear-gradient(45deg, rgba(255, 255, 255, .025) 0 8px, transparent 8px 16px); }
+.carta-trag .dorso .medaglia, .carta-trag .dorso b, .carta-trag .dorso span { position: relative; }
+.carta-trag:not(.girata) .dorso { animation: dorso-vibra 2.2s ease-in-out infinite; }
+.carta-trag .fronte { transform: rotateY(180deg); border: 2px solid var(--c); color: var(--testo);
+  background: radial-gradient(90% 60% at 50% 30%, color-mix(in srgb, var(--c) 30%, #151827), #0d0f1a 75%); box-shadow: 0 0 40px color-mix(in srgb, var(--c) 45%, transparent); }
+.carta-trag.girata .dorso { transform: rotateY(-180deg); }
+.carta-trag.girata .fronte { transform: rotateY(0); }
+.carta-trag .fronte > * { position: relative; }
+.carta-trag .raggi { position: absolute !important; inset: -40%; background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--c) 22%, transparent) 0 8deg, transparent 8deg 24deg); animation: raggi-gira 14s linear infinite; opacity: .5; }
+.carta-trag .rarita-nome { font-size: 12px; font-weight: 900; letter-spacing: 2.5px; text-transform: uppercase; color: var(--c); }
+.carta-trag .nome { font-size: 23px; line-height: 1.15; }
+.carta-trag .desc { font-size: 14px; color: #c9cde6; line-height: 1.4; }
+.carta-trag .quando { font-size: 12px; color: #8a90b5; margin-top: 4px; }
+.carta-trag.girata .fronte .medaglia { animation: medaglia-in .8s .25s cubic-bezier(.2, 1.5, .4, 1) both; }
+.carte-azioni { display: flex; flex-direction: column; gap: 8px; width: min(290px, 78vw); }
+.carte-azioni .btn { margin: 0; }
+@keyframes velo-in { from { opacity: 0; } }
+@keyframes carta-in { from { transform: translateY(40px) scale(.85); opacity: 0; } }
+@keyframes dorso-vibra { 0%, 80%, 100% { transform: none; } 85% { transform: rotate(-2deg); } 90% { transform: rotate(2deg); } 95% { transform: rotate(-1deg); } }
+@keyframes raggi-gira { to { transform: rotate(360deg); } }
+@keyframes medaglia-in { from { transform: scale(.2) rotate(-30deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sblocca-carte, .carta-trag, .carta-trag .dorso, .carta-trag .raggi, .carta-trag .fronte .medaglia, .carte-velo { animation: none !important; } .carta-trag .faccia { transition: none; } }
