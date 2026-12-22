@@ -2,7 +2,7 @@
    Tutto resta sul telefono (localStorage), funziona offline. */
 'use strict';
 
-const VERSIONE_APP = '3.2.0';
+const VERSIONE_APP = '3.2.1';
 const CHIAVE = 'cp-dati';
 const IMP_DEFAULT = {
   elastici: ['Molto spesso', 'Spesso', 'Medio', 'Sottile', 'Senza elastico'],
@@ -1703,4 +1703,15 @@ if (!dati.traguardiPronti) {
   aggiornaTraguardi();
   salva();
 } else aggiornaTraguardi();
+// 3.2.1, una volta sola: i traguardi salvati dalla 3.0 il giorno zero contando anche gli allenamenti di prima
+// (es. «Il ritorno» del 21/12) si tolgono se, contando solo dal giorno zero, non sono raggiunti
+if (!dati.traguardiRicontrollati) {
+  dati.traguardiRicontrollati = true;
+  try {
+    const res = TRAGUARDI.calcola(dati);
+    for (const id of Object.keys(dati.traguardi)) if (res[id] && !res[id].data) delete dati.traguardi[id];
+    dati.daSvelare = dati.daSvelare.filter(id => dati.traguardi[id]);
+  } catch (e) { console.warn('traguardi', e); }
+  salva(); render();
+}
 });
