@@ -9,7 +9,7 @@ const SCHEDA = {
   rotazione: ['U1', 'L1', 'U2', 'L2'],
   regole: {
     primeSettimane: 14, // giorni con «2–3 ripetizioni in canna»
-    progressione: 'Doppia progressione: ogni esercizio ha un intervallo (es. 8–12). Resta allo stesso peso e aggiungi ripetizioni; quando in TUTTE le serie arrivi al massimo dell\'intervallo, la volta dopo sali di peso e riparti dal basso. Se mancano ripetizioni sotto il minimo, resti o scendi.',
+    progressione: 'Doppia progressione: ogni esercizio ha un intervallo (es. 8–12). Resta allo stesso peso e aggiungi ripetizioni; quando in TUTTE le serie arrivi al massimo dell\'intervallo, la volta dopo sali di peso e riparti dal basso. Se il peso dopo è molto più alto (cavi e macchine di 5 in 5, manubri di 2,5 in 2,5) l\'app ti chiede qualche ripetizione in più e poi sale a scalini: prima una serie al peso nuovo, poi due, poi tutte. Se mancano ripetizioni sotto il minimo, resti o scendi.',
     dolore: 'Fatica e bruciore nel muscolo vanno bene. Dolore in un\'articolazione, pungente o che peggiora serie dopo serie no: scendi meno in profondità, alleggerisci o per oggi cambia esercizio.'
   },
 
@@ -339,7 +339,7 @@ const SCHEDA = {
     squat: {
       nome: 'Back squat', tipo: 'kg', attrezzo: 'bilanciere', carico: 'bilanciere',
       serie: 3, ripMin: 6, ripMax: 8, recupero: 120,
-      partenza: { min: 45, max: 50 }, prima: 'era 60 kg', incremento: 2.5, incFacile: 5, passo: 2.5, avvicinamento: true,
+      partenza: { min: 45, max: 50 }, prima: 'era 60 kg', incremento: 2.5, passo: 2.5, avvicinamento: true,
       tecnica: {
         muscoli: 'Quadricipiti, glutei, adduttori (interno coscia); schiena e addome tengono il busto fermo.',
         prepara: [
@@ -368,7 +368,7 @@ const SCHEDA = {
     rumeni: {
       nome: 'Stacchi rumeni', tipo: 'kg', attrezzo: 'bilanciere', carico: 'bilanciere',
       serie: 3, ripMin: 8, ripMax: 10, recupero: 120, nuovo: 'tornano per i femorali',
-      partenza: { min: 30, max: 35 }, prima: 'era 40 kg', incremento: 2.5, incFacile: 5, passo: 2.5, avvicinamento: true,
+      partenza: { min: 30, max: 35 }, prima: 'era 40 kg', incremento: 2.5, passo: 2.5, avvicinamento: true,
       tecnica: {
         muscoli: 'Femorali (dietro la coscia) e glutei; i muscoli della schiena lavorano da fermi per tenerla dritta; presa.',
         prepara: [
@@ -727,7 +727,7 @@ const SCHEDA = {
     trapbar: {
       nome: 'Trap bar deadlift', tipo: 'kg', attrezzo: 'trap bar', carico: 'trapbar',
       serie: 3, ripMin: 5, ripMax: 8, recupero: 120,
-      partenza: { min: 40, max: 40 }, prima: 'era 50 kg', incremento: 2.5, incFacile: 5, passo: 2.5, avvicinamento: true,
+      partenza: { min: 40, max: 40 }, prima: 'era 50 kg', incremento: 2.5, passo: 2.5, avvicinamento: true,
       tecnica: {
         muscoli: 'Glutei, quadricipiti, femorali, muscoli della schiena, trapezi e presa: è l\'esercizio che muove più muscoli.',
         prepara: [

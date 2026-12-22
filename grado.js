@@ -54,6 +54,8 @@
   const AIUTO_ELASTICO = [32, 24, 16, 9];   // kg tolti da ogni elastico, dal più spesso; l'ultimo della lista = senza
 
   /* ---------- utilità ---------- */
+  // oltre 15 ripetizioni la stima del massimale è meno sicura: contano metà, fino a 25 (la doppia progressione sui cavi leggeri arriva a 20)
+  const ripUtili = r => Math.min(r, 15) + 0.5 * Math.max(0, Math.min(r, 25) - 15);
   const gInizio = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
   const gFine = t => gInizio(t) + GIORNO - 1;
   const _lun = new Map();
@@ -205,8 +207,8 @@
         const dolore = (e.dolori || []).some(x => num(x.intensita) >= 4);
         const s = spec(sid);
         if (s && s.tipo === 'superset' && s.parti) {
-          for (const g of e.serie) if (g && g.parti) s.parti.forEach((p, i) => { if (g.parti[i]) push(p.id, { kg: g.parti[i].kg, rip: g.parti[i].rip, sens: g.sens, t: g.t, dolore }); });
-        } else for (const x of e.serie) if (x) push(sid, { kg: x.kg, rip: x.rip, banda: x.banda, sens: x.sens, t: x.t, dolore });
+          for (const g of e.serie) if (g && g.parti) s.parti.forEach((p, i) => { if (g.parti[i]) push(p.id, { kg: g.parti[i].kg, rip: g.parti[i].rip, sens: g.sens, t: g.t, dolore, ponte: g.parti[i].ponte }); });
+        } else for (const x of e.serie) if (x) push(sid, { kg: x.kg, rip: x.rip, banda: x.banda, sens: x.sens, t: x.t, dolore, ponte: x.ponte });
       }
       _perSeduta.set(r, m);
       return m;
@@ -227,7 +229,7 @@
           if (x.dolore || !(rip >= 3)) continue;
           const carico = elastico ? (peso(t) ?? 0) - aiuto(x.banda) : num(x.kg);
           if (!(carico > 0)) continue;
-          const tot = Math.min(rip + (RIR[x.sens] ?? 1), 15);
+          const tot = ripUtili(rip + (RIR[x.sens] ?? 1));
           vals.push(carico * (1 + tot / 30));
         }
         if (!vals.length) continue;
@@ -420,7 +422,7 @@
     if (!(rip >= 1)) return null;
     const carico = sp && sp.tipo === 'elastico' ? (bw ?? 0) - aiuto(x.banda) : num(x.kg);
     if (!(carico > 0)) return null;
-    return carico * (1 + Math.min(rip + (RIR[x.sens] ?? 1), 15) / 30);
+    return carico * (1 + ripUtili(rip + (RIR[x.sens] ?? 1)) / 30);
   }
   function partenze(D) {
     const out = {};
@@ -478,6 +480,7 @@
           let q = 1;
           if (rip != null && min) {
             if (rip >= min) { const piu = Math.max(0, rip - (max || min)); q = 1 + Math.min(LIV.maxBonusRip, 0.1 * piu); if (piu) det.extra++; else det.buone++; }
+            else if (x.ponte) det.buone++;               // scalino della doppia progressione: serie pesante corta apposta
             else { q = 1 - LIV.penale * (min - rip) / min; det.fallite++; }
           } else det.buone++;
           let w = 1;

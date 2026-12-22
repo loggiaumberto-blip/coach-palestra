@@ -2,12 +2,13 @@
    Tutto resta sul telefono (localStorage), funziona offline. */
 'use strict';
 
-const VERSIONE_APP = '3.3.0';
+const VERSIONE_APP = '3.4.0';
 const CHIAVE = 'cp-dati';
 const IMP_DEFAULT = {
   elastici: ['Molto spesso', 'Spesso', 'Medio', 'Sottile', 'Senza elastico'],
   bilanciere: 20, trapbar: 25, bilanciereCorto: 13, bilanciereEz: 9,
   saltoBilanciere: 5, saltoMacchina: 5,
+  dischettiCavi: '1,75 2,5', // dischetti da agganciare al pacco pesi dei cavi: danno i pesi intermedi tra un 5 e l'altro
   giornoZero: '2026-12-21', // ripartenza con la scheda Upper/Lower: da qui partono i traguardi del tempo (e le statistiche)
   suono: true, vibrazione: true, voce: false
 };
@@ -106,16 +107,29 @@ function pesoBarra(s) { return BARRE[s.carico] ? +imp()[BARRE[s.carico][0]] : 0;
 function scalaDi(s) {
   if (s.carico !== 'corto' && s.carico !== 'ez') return null;
   const barra = pesoBarra(s), m = new Map();
-  for (let a = 0; a <= 4; a++) for (let b = 0; b <= 1; b++) for (let c = 0; c <= 1; c++) {
+  // dischi della palestra: 1,75 · 2,5 · 5 · 10 · 15 · 20 … (Umberto, 22/12); per lato i grandi il meno possibile, 2,5 e 1,75 uno solo
+  for (let a = 0; a <= 12; a++) for (let b = 0; b <= 1; b++) for (let c = 0; c <= 1; c++) {
     const kg = Math.round((barra + 2 * (a * 5 + b * 2.5 + c * 1.75)) * 100) / 100;
-    const d = [...Array(a).fill(5), ...Array(b).fill(2.5), ...Array(c).fill(1.75)];
+    const d = []; let r = a * 5;
+    for (const g of [20, 15, 10, 5]) while (r >= g) { d.push(g); r -= g; }
+    if (b) d.push(2.5);
+    if (c) d.push(1.75);
     if (!m.has(kg) || m.get(kg).length > d.length) m.set(kg, d);
   }
   return [...m].map(([kg, d]) => ({ kg, d })).sort((x, y) => x.kg - y.kg);
 }
 /* Manubri della palestra: di 1 kg in 1 kg fino a 10, poi di 2,5 in 2,5 (12,5 · 15 · 17,5 …) */
 const MANUBRI = [...Array.from({ length: 10 }, (_, i) => i + 1), ...Array.from({ length: 20 }, (_, i) => 12.5 + i * 2.5)].map(kg => ({ kg }));
-const scalaPesi = s => s.attrezzo === 'manubri' && !s.carico ? MANUBRI : scalaDi(s);
+/* Cavi: il pacco sale di 5, in mezzo un dischetto agganciato (5 · 6,75 · 7,5 · 10 …) */
+function dischettiCavi() {
+  return String(imp().dischettiCavi ?? '').split(/[^\d.,]+/).map(x => parseFloat(x.replace(',', '.'))).filter(x => x > 0 && x < passoDi({ attrezzo: 'cavo', passo: 5 })).sort((a, b) => a - b);
+}
+function scalaCavi(s) {
+  const p = passoDi(s) || 5, extra = [0, ...dischettiCavi()], out = [];
+  for (let k = 1; k * p <= 150; k++) for (const x of extra) out.push({ kg: Math.round((k * p + x) * 100) / 100, pacco: k * p, extra: x });
+  return out;
+}
+const scalaPesi = s => s.carico ? scalaDi(s) : s.attrezzo === 'manubri' ? MANUBRI : s.attrezzo === 'cavo' ? scalaCavi(s) : null;
 /* Il peso subito sopra (dir 1) o subito sotto (dir -1) */
 function pesoAccanto(s, kg, dir) {
   const sc = scalaPesi(s);
@@ -182,6 +196,11 @@ function calibra(id) {
   if (!x) return null;
   const inp = inputDi(id);
   if (s.tipo === 'kg') {
+    const sg = suggerisci(idEff(id)), i = e.serie.length - 1;
+    if (sg.ponte && i < sg.ponte.n && Math.abs(x.kg - sg.ponte.su) < 0.01) {
+      if (i + 1 < sg.ponte.n) return { ok: true, testo: `Ancora una serie a ${fk(sg.ponte.su)} kg` };
+      return { ok: true, testo: `${x.rip >= s.ripMin ? 'Scalino riuscito' : 'Scalino fatto'}: ora torna a ${fk(sg.ponte.giu)} kg` };
+    }
     let rir = RIR[x.sens];
     if (rir == null) { if (x.rip < s.ripMin) rir = 0; else return null; }
     const e1 = x.kg * (1 + (x.rip + rir) / 30);                       // forza stimata
@@ -198,11 +217,120 @@ function calibra(id) {
     return { kg: k, su: k > x.kg, testo: k > x.kg ? `Era facile: per la prossima serie prova ${fk(k)} kg` : `Troppo pesante: per la prossima serie scendi a ${fk(k)} kg` };
   }
   if (s.tipo === 'elastico') {
-    const b = imp().elastici, bi = x.banda ?? 0;
+    const b = imp().elastici, bi = x.banda ?? 0, sg = suggerisci(idEff(id)), i = e.serie.length - 1;
+    if (sg.ponte && i < sg.ponte.n && bi === sg.ponte.su)
+      return { ok: true, testo: i + 1 < sg.ponte.n ? `Ancora una serie con «${b[bi]}»` : `Scalino fatto: ora torna a «${b[sg.ponte.giu]}»` };
     if (x.sens === 'facile' && x.rip >= s.ripMax && bi < b.length - 1 && inp.banda === bi) return { banda: bi + 1, su: true, testo: `Era facile: prova «${b[bi + 1]}»` };
     if (x.rip < s.ripMin && bi > 0 && inp.banda === bi) return { banda: bi - 1, su: false, testo: `Troppo dura: passa a «${b[bi - 1]}», più spesso` };
   }
   return null;
+}
+
+/* ---------- Doppia progressione bilanciata sul salto di peso (Umberto, 22/12) ----------
+   Il peso dopo può essere +5% (squat) o +100% (cavo da 5 a 10 kg): la stessa regola per tutti farebbe scattare troppo presto.
+   ripAttese = ripetizioni che verrebbero al peso nuovo con lo stesso margine (Epley).
+   - salto piccolo (al peso nuovo restano almeno le ripetizioni minime −1): tutte le serie al massimo → sale tutto;
+   - salto grande: prima qualche ripetizione oltre il massimo (soglia), poi si sale a SCALINI: 1 serie al peso nuovo,
+     poi 2, poi tutte. Uno scalino in più ogni volta che le serie pesanti arrivano alle ripetizioni minime. */
+const ripAttese = (kg, rip, nuovo) => 30 * (kg * (1 + rip / 30) / nuovo - 1);
+function scatto(s, kg) {
+  const su = pesoAccanto(s, kg, 1), max = s.ripMax, oltre = max <= 10 ? 2 : max <= 12 ? 3 : 5;
+  if (!(su > kg) || !(kg > 0)) return { su, soglia: max, scalini: false };
+  if (ripAttese(kg, max, su) >= s.ripMin - 1) return { su, soglia: max, scalini: false };
+  let soglia = max;
+  while (soglia < max + oltre && ripAttese(kg, soglia, su) < s.ripMin - 2) soglia++;
+  return { su, soglia, scalini: true, perc: Math.round((su / kg - 1) * 100) };
+}
+function progressione(s, st, quando) {
+  const last = st[0], tutte = last.serie, nS = (last.giorno && spec(s.id || '', last.giorno) || s).serie;
+  const base = `Ultima volta (${quando}): ${serieTxt(tutte, s)}.`, H = Math.max(...tutte.map(x => x.kg));
+  const min = l => Math.min(...l.map(x => x.rip)), alte = tutte.filter(x => x.kg >= H - 0.01), basse = tutte.filter(x => x.kg < H - 0.01);
+  const ferme = (kg, rip, msg) => ({ kg, rip, msg: `${base} ${msg}`, cl: '' });
+  const intere = (kg, da) => ({ kg, rip: s.ripMin, msg: `${base} Completato → ${fk(kg)} kg in tutte le serie (+${fk(kg - da)} kg), ripartendo da circa ${s.ripMin} ripetizioni.`, cl: 'su' });
+  const scalino = (n, su, giu, ripSu, msg, cl = 'su') => ({ kg: su, rip: ripSu, ponte: { n, su, giu, ripSu, ripGiu: s.ripMax }, msg: `${base} ${msg}`, cl });
+  let kg = H, rif = alte;
+  if (basse.length) {
+    // allenamento con due pesi: uno scalino (o una prima serie più pesante)
+    const ultimo = tutte[tutte.length - 1].kg, L = ultimo < H - 0.01 ? ultimo : Math.max(...basse.map(x => x.kg)), r = min(alte);
+    if (r >= s.ripMax || (r >= s.ripMin && alte.length + 1 >= nS)) return intere(H, L);
+    if (r >= s.ripMin - 1 && alte.length + 1 < nS) return scalino(alte.length + 1, H, L, s.ripMin, `Scalino ${r >= s.ripMin ? 'riuscito' : 'quasi pieno'} → ora ${alte.length + 1} serie a ${fk(H)} kg, poi le altre a ${fk(L)}.`);
+    if (r >= s.ripMin - 3 && min(basse) >= s.ripMax - 2) return scalino(alte.length, H, L, Math.min(s.ripMin, r + 1), `Rifai lo stesso: a ${fk(H)} kg punta a ${s.ripMin} ripetizioni, poi aggiungi una serie pesante.`, '');
+    // il peso alto era troppo: si ragiona su quello basso; la serie pesante conta solo se alza il giudizio (convertita al peso basso)
+    kg = L; rif = tutte.filter(x => x.kg >= L - 0.01).map(x => x.kg > L + 0.01 ? Object.assign({}, x, { rip: Math.max(x.rip, Math.floor(ripAttese(x.kg, x.rip, L))) }) : x).filter((x, i, l) => x.kg <= L + 0.01 || x.rip >= Math.min(...l.filter(y => y.kg <= L + 0.01).map(y => y.rip)));
+  }
+  const deficit = rif.reduce((a, x) => a + Math.max(0, s.ripMin - x.rip), 0), minimo = min(rif);
+  if (deficit === 0) {
+    if (tutte.length < nS) return ferme(kg, Math.min(s.ripMax, minimo + 1), `Hai trovato il peso: rifai tutte le serie a ${fk(kg)} kg.`);
+    const sc = scatto(s, kg);
+    if (minimo < s.ripMax) { const o = minimo + 1; return ferme(kg, o, `Resta a ${fk(kg)} kg e punta a ${o} in ogni serie. Quando arrivi a ${sc.soglia} in tutte, sali${sc.scalini ? ' a scalini' : ''}.`); }
+    // completato: una serie «facile» vale 2 ripetizioni in più
+    const eff = Math.min(...rif.map(x => x.rip + (x.sens === 'facile' ? 2 : 0))), due = pesoAccanto(s, sc.su, 1);
+    if (!(sc.su > kg)) return ferme(kg, minimo + 1, 'È il peso più alto disponibile: aggiungi ripetizioni.');
+    if (due > sc.su && ripAttese(kg, eff, due) >= s.ripMin) return intere(due, kg);
+    if (!sc.scalini || ripAttese(kg, eff, sc.su) >= s.ripMin - 1) return intere(sc.su, kg);
+    const att = Math.round(ripAttese(kg, eff, sc.su)) + 1, enorme = att < 3;   // enorme: es. cavo da 5 a 10 kg
+    if ((enorme ? minimo : eff) < sc.soglia) return ferme(kg, minimo + 1, `Completato, ma ${fk(sc.su)} kg sono il ${sc.perc}% in più: prima arriva a ${sc.soglia} in tutte le serie${enorme ? ', con la discesa lenta (3")' : ''}.`);
+    // se al peso nuovo ci hai già provato da poco senza riuscirci, si consolida prima di riprovare
+    const pausa = enorme ? 8 : 3, prova = st.findIndex(x => x.serie.some(y => y.kg > kg + 0.01));
+    if (prova >= 0 && prova < pausa) return ferme(kg, sc.soglia, `${fk(sc.su)} kg erano ancora troppi: resta a ${fk(kg)} con la discesa lenta (3") e riprovi tra ${pausa - prova} ${pausa - prova === 1 ? 'volta' : 'volte'}.`);
+    return scalino(1, sc.su, kg, Math.max(3, Math.min(s.ripMin, att)), `Completato → solo la prima serie a ${fk(sc.su)} kg (+${sc.perc}%), le altre a ${fk(kg)}. Alla prima bastano ${Math.max(3, Math.min(s.ripMin, att))} ripetizioni pulite.`);
+  }
+  const mancate = deficit === 1 ? 'Ti è mancata 1 ripetizione' : `Ti sono mancate ${deficit} ripetizioni`;
+  const giu = n => { let k = kg; for (let i = 0; i < n; i++) { const p = pesoAccanto(s, k, -1); if (p > 0) k = p; } return k; };
+  if (deficit <= Math.max(2, rif.length)) return ferme(kg, s.ripMin, `${mancate} sotto le ${s.ripMin}: riprova a ${fk(kg)} kg.`);
+  // peso nuovo troppo duro in tutte le serie: si torna indietro di uno scalino, non da capo
+  const sotto = giu(1);
+  if (sotto < kg && rif.length > 1 && minimo >= s.ripMin - 2 && scatto(s, sotto).scalini) {
+    const n = Math.max(1, Math.min(rif.length - 1, rif.filter(x => x.rip >= s.ripMin).length));
+    return scalino(n, kg, sotto, s.ripMin, `${mancate} → un passo indietro: ${n} serie a ${fk(kg)} kg e le altre a ${fk(sotto)}.`, 'giu');
+  }
+  const k = giu(deficit <= rif.length * 3 ? 1 : 2);
+  return k < kg ? { kg: k, rip: s.ripMin, msg: `${base} ${mancate} → scendi a ${fk(k)} kg.`, cl: 'giu' } : ferme(kg, s.ripMin, `${mancate}, ma è il peso più basso: riprova con più recupero.`);
+}
+/* Elastici: stessa idea a scalini. Dal più spesso a «senza» ogni passo toglie 7–9 kg di aiuto, quindi si cambia una serie alla volta */
+function progElastico(s, st, b, quando, nS) {
+  const last = st[0], tutte = last.serie.map(x => ({ rip: x.rip, b: x.banda ?? 0 })), H = Math.max(...tutte.map(x => x.b)), top = b.length - 1;
+  const nome = k => '«' + (b[k] || '?') + '»', min = l => Math.min(...l.map(x => x.rip));
+  const usati = [...new Set(tutte.map(x => x.b))];
+  const base = usati.length === 1 ? `Ultima volta (${quando}): ${serieTxt(last.serie, s)} con ${nome(H)}.` : `Ultima volta (${quando}): ${tutte.map(x => x.rip + ' ' + nome(x.b)).join(' · ')}.`;
+  const alte = tutte.filter(x => x.b === H), basse = tutte.filter(x => x.b < H);
+  const scalino = (n, su, giu, ripSu, msg, cl = 'su') => ({ banda: su, rip: ripSu, ponte: { n, su, giu, ripSu, ripGiu: s.ripMax }, msg: `${base} ${msg}`, cl });
+  const tutteA = k => ({ banda: k, rip: s.ripMin, msg: `${base} Scalini finiti → tutte le serie con ${nome(k)}.`, cl: 'su' });
+  let k = H, rif = alte;
+  if (basse.length) {
+    const L = Math.max(...basse.map(x => x.b)), r = min(alte), poche = H === top ? 1 : s.ripMin - 3;   // senza elastico vale anche 1 ripetizione
+    if (r >= s.ripMax || (r >= s.ripMin && alte.length + 1 >= nS)) return tutteA(H);
+    if (r >= s.ripMin - 1 && alte.length + 1 < nS) return scalino(alte.length + 1, H, L, s.ripMin, `Bene → ora ${alte.length + 1} serie con ${nome(H)}, le altre con ${nome(L)}.`);
+    if (r >= poche && min(basse) >= s.ripMin) return scalino(alte.length, H, L, Math.min(s.ripMin, r + 1), `Rifai lo stesso: con ${nome(H)} punta a ${Math.min(s.ripMin, r + 1)}, poi piano piano a ${s.ripMin}.`, '');
+    k = L; rif = basse;
+  }
+  const deficit = rif.reduce((a, x) => a + Math.max(0, s.ripMin - x.rip), 0), minimo = min(rif);
+  if (deficit > Math.max(2, rif.length) && k > 0) {
+    const n = Math.min(rif.length - 1, rif.filter(x => x.rip >= s.ripMin).length);
+    if (n >= 1 || (rif.length > 1 && minimo >= s.ripMin - 3)) return scalino(Math.max(1, n), k, k - 1, s.ripMin, `Ti sono mancate ${deficit} ripetizioni → un passo indietro: ${Math.max(1, n)} serie con ${nome(k)}, le altre con ${nome(k - 1)}.`, 'giu');
+    return { banda: k - 1, rip: s.ripMin, msg: `${base} Ti sono mancate ${deficit} ripetizioni → torna a ${nome(k - 1)}, più spesso.`, cl: 'giu' };
+  }
+  if (minimo >= s.ripMax && tutte.length >= nS) {
+    if (k >= top) return { banda: k, rip: minimo + 1, msg: `${base} Tutto senza elastico! Ora aggiungi ripetizioni o fai la discesa lenta (3–5").`, cl: 'su' };
+    const prova = st.findIndex(x => x.serie.some(y => (y.banda ?? 0) > k));
+    if (prova >= 0 && prova < 3) return { banda: k, rip: s.ripMax, msg: `${base} ${nome(k + 1)} era ancora troppo: resta così e riprovi tra ${3 - prova} ${3 - prova === 1 ? 'volta' : 'volte'}.`, cl: '' };
+    const r = k + 1 === top ? Math.max(1, s.ripMin - 3) : s.ripMin - 1;
+    return scalino(1, k + 1, k, r, `Completato → solo la prima serie ${k + 1 === top ? 'senza elastico' : 'con ' + nome(k + 1)}, le altre con ${nome(k)}.${k + 1 === top ? ' Anche 1–2 ripetizioni pulite vanno bene.' : ''}`);
+  }
+  const o = Math.max(s.ripMin, minimo + 1);
+  return { banda: k, rip: k >= top ? o : Math.min(s.ripMax, o), msg: `${base} Resta con ${nome(k)} e aggiungi ripetizioni finché non arrivi a ${s.serie}×${s.ripMax}.`, cl: '' };
+}
+
+/* il peso della serie i (da 0) e la scritta breve: «1×12,5 + 2×10 kg» */
+const di = (sg, v, rip) => sg.banda != null ? { banda: v, rip } : { kg: v, rip };
+const serieDelPiano = (sg, i) => sg.ponte ? (i < sg.ponte.n ? di(sg, sg.ponte.su, sg.ponte.ripSu) : di(sg, sg.ponte.giu, sg.ponte.ripGiu)) : di(sg, sg.banda ?? sg.kg, sg.rip);
+function bandaTxt(sg, serie) {
+  const b = imp().elastici, p = sg.ponte;
+  return !p || p.n >= serie ? b[sg.banda] || '' : `${p.n}×${b[p.su] || '?'} + ${serie - p.n}×${b[p.giu] || '?'}`;
+}
+function caricoTxt(sg, serie) {
+  const p = sg.ponte;
+  return !p || p.n >= serie ? fk(sg.kg) : `${p.n}×${fk(p.su)} + ${serie - p.n}×${fk(p.giu)}`;
 }
 
 /* Cosa fare oggi in base all'ultima volta */
@@ -220,41 +348,12 @@ function suggerisci(id, storico = dati.storico) {
       }
       return { kg: s.inizio || 10, msg: `Da provare: scegli un peso con cui fai ${s.ripMin}–${s.ripMax} ripetizioni${s.ripNota ? " " + s.ripNota : ""} e ne avresti ancora 2. Peso di partenza indicativo: ${fk(s.inizio || 10)} kg.`, cl: '' };
     }
-    const kgRif = last.serie[last.serie.length - 1].kg;   // il peso a cui sei arrivato
-    // Le serie fatte a un peso PIÙ ALTO contano anche loro (es. 12×10 poi 10×12, 10×12): si convertono nelle
-    // ripetizioni che varrebbero al peso di riferimento (Epley), così chi parte pesante e poi scala non resta fermo.
-    const rif = last.serie.filter(x => x.kg >= kgRif - 0.01).map(x => x.kg > kgRif + 0.01 && kgRif > 0
-      ? Object.assign({}, x, { rip: Math.max(x.rip, Math.floor((x.kg * (1 + x.rip / 30) / kgRif - 1) * 30)) }) : x);
-    const nS = (spec(id, last.giorno) || s).serie;          // serie previste quel giorno
-    const v = valuta(rif, s, nS);
-    const base = `Ultima volta (${quando}): ${serieTxt(last.serie, s)}.`;
-    const cambia = n => { let k = kgRif; for (let i = 0; i < Math.abs(n); i++) k = Math.max(0, k + Math.sign(n) * passoPeso(s, k, Math.sign(n))); return k; };
-    // Doppia progressione: si sale solo quando TUTTE le serie arrivano al massimo dell'intervallo; il peso non scende se le ripetizioni minime ci sono.
-    if (v.completo && v.moltoFacile) { const k = s.incFacile ? kgRif + Math.max(s.incFacile, passoPeso(s, kgRif, 1)) : cambia(2); return { kg: k, rip: s.ripMin, msg: `${base} Tutte a ${s.ripMax} e facili → sali di ${fk(k - kgRif)} kg e riparti da ${s.ripMin} ripetizioni.`, cl: 'su' }; }
-    if (v.completo) { const k = cambia(1); return { kg: k, rip: s.ripMin, msg: `${base} Tutte le serie a ${s.ripMax} → sali di ${fk(k - kgRif)} kg e riparti da ${s.ripMin} ripetizioni.`, cl: 'su' }; }
-    if (v.deficit === 0) {
-      const obi = Math.min(s.ripMax, Math.min(...rif.map(x => x.rip)) + 1);
-      return { kg: kgRif, rip: obi, msg: rif.length < nS ? `${base} Hai trovato il peso: rifai tutte le serie a ${fk(kgRif)} kg.` : `${base} Resta a ${fk(kgRif)} kg e aggiungi ripetizioni: punta a ${obi} in ogni serie. Quando arrivi a ${s.ripMax} in tutte, sali.`, cl: '' };
-    }
-    if (v.deficit <= Math.max(2, rif.length)) return { kg: kgRif, rip: s.ripMin, msg: `${base} Ti sono mancate ${v.deficit} ripetizioni sotto le ${s.ripMin}: riprova a ${fk(kgRif)} kg.`, cl: '' };
-    if (v.deficit <= rif.length * 3) { const k = cambia(-1); return { kg: k, rip: s.ripMin, msg: `${base} Ti sono mancate ${v.deficit} ripetizioni → scendi a ${fk(k)} kg.`, cl: 'giu' }; }
-    const k = cambia(-2);
-    return { kg: k, rip: s.ripMin, msg: `${base} Peso troppo alto (mancate ${v.deficit} ripetizioni) → scendi a ${fk(k)} kg.`, cl: 'giu' };
+    return progressione(Object.assign({ id }, s), st, quando);
   }
   if (s.tipo === 'elastico') {
     const b = imp().elastici;
     if (!last) return { banda: 0, rip: s.ripMin, msg: "Parti con l'elastico più spesso che ti fa fare tutte le ripetizioni con tecnica pulita (va bene anche la macchina assistita).", cl: "" };
-    const bi = last.serie[last.serie.length - 1].banda ?? 0;
-    const rif = last.serie.filter(x => (x.banda ?? 0) === bi);
-    const v = valuta(rif, s, (spec(id, last.giorno) || s).serie);
-    const base = `Ultima volta (${quando}): ${serieTxt(last.serie, s)} con «${b[bi] || '?'}».`;
-    if (v.completo && !v.duro) {
-      if (bi >= b.length - 1) return { banda: bi, rip: s.ripMax, msg: `${base} Tutto senza elastico! Ora aggiungi ripetizioni o fai la discesa lenta (3–5").`, cl: 'su' };
-      if (bi === b.length - 2) return { banda: bi, rip: s.ripMin, msg: `${base} Con il più sottile fai già ${s.serie}×${s.ripMax}: ora fai le prime ripetizioni senza elastico e finisci la serie con l'elastico, oppure solo la discesa lenta (3–5").`, cl: 'su' };
-      return { banda: bi + 1, rip: s.ripMin, msg: `${base} Tutte complete → passa a «${b[bi + 1]}».`, cl: 'su' };
-    }
-    if (v.deficit >= 3 && bi > 0) return { banda: bi - 1, rip: s.ripMin, msg: `${base} Ti sono mancate ${v.deficit} ripetizioni → torna a «${b[bi - 1]}», più spesso.`, cl: 'giu' };
-    return { banda: bi, rip: Math.min(s.ripMax, Math.max(s.ripMin, Math.min(...rif.map(x => x.rip)) + 1)), msg: `${base} Resta con questo elastico e aggiungi ripetizioni finché non arrivi a ${s.serie}×${s.ripMax}.`, cl: '' };
+    return progElastico(s, st, b, quando, (spec(id, last.giorno) || s).serie);
   }
   if (s.tipo === 'corpo') {
     if (!last) return { rip: s.ripMax, msg: s.tecnica.consiglio, cl: '' };
@@ -270,7 +369,7 @@ function suggerisci(id, storico = dati.storico) {
     const parti = ps.map((p, i) => {
       if (p.legacy) return { kg: p.partenza, rip: p.rip, msg: '' };
       const sg = suggerisci(s.parti[i].id, storico);
-      return { kg: sg.kg, rip: sg.rip || p.ripMax, su: sg.cl === 'su', giu: sg.cl === 'giu', msg: sg.msg };
+      return { kg: sg.kg, rip: sg.rip || p.ripMax, ponte: sg.ponte, su: sg.cl === 'su', giu: sg.cl === 'giu', msg: sg.msg };
     });
     const msg = ps.map((p, i) => `${p.nome}: ${parti[i].msg}`).join('  •  ');
     return { parti, msg, cl: parti.some(p => p.su) ? 'su' : parti.some(p => p.giu) ? 'giu' : '' };
@@ -282,14 +381,15 @@ function suggerisci(id, storico = dati.storico) {
 }
 function obiettivoTxt(id, sg) {
   const s = spec(id);
-  if (s.tipo === 'kg') return `${s.serie}×${ripTxt(s)} · ${fk(sg.kg)} kg`;
-  if (s.tipo === 'elastico') return `${s.serie}×${ripTxt(s)} · ${imp().elastici[sg.banda] || ''}`;
+  if (s.tipo === 'kg') return `${s.serie}×${ripTxt(s)} · ${caricoTxt(sg, s.serie)} kg`;
+  if (s.tipo === 'elastico') return `${s.serie}×${ripTxt(s)} · ${bandaTxt(sg, s.serie)}`;
   if (s.tipo === 'corpo') return `${s.serie}×${ripTxt(s)}`;
-  if (s.tipo === 'superset') return `${s.serie} giri · ${fk(sg.parti[0].kg)} / ${fk(sg.parti[1].kg)} kg`;
+  if (s.tipo === 'superset') return `${s.serie} giri · ${caricoTxt(sg.parti[0], s.serie)} / ${caricoTxt(sg.parti[1], s.serie)} kg`;
   if (s.tipo === 'circuito') return `${s.serie}–${s.serieMax} giri`;
   return '';
 }
 function dischi(kg, s) {
+  if (s.attrezzo === 'cavo') { const p = scalaCavi(s).find(x => Math.abs(x.kg - kg) < 0.01); return p && p.extra ? `pacco ${fk(p.pacco)} + dischetto ${fk(p.extra)}` : ''; }
   if (!s.carico) return '';
   const barra = pesoBarra(s), sc = scalaDi(s);
   if (sc) {
@@ -607,14 +707,14 @@ function vAnteprima(g) {
       <div class="tenue piccolo">${G.esercizi.length} esercizi · ${serieTot} serie · circa ${minutiGiorno(g)} min</div>
       <div class="tenue piccolo">${ul ? 'ultima volta ' + giorniFa(ul.inizio) : 'prima volta'}</div></div></div>
     <div class="chip-riga ant-gruppi">${gruppi.map(x => `<span class="chip">${esc(x)}</span>`).join('')}</div>
-    <div class="spiega">🪜 <b>Doppia progressione:</b> stesso peso finché non fai il massimo dell'intervallo in tutte le serie (es. 3×12 su 8–12), poi sali di peso.</div>
+    <div class="spiega">🪜 <b>Doppia progressione:</b> stesso peso finché non fai il massimo in tutte le serie, poi sali. Se il salto è grande (cavi, manubri) si sale a scalini: 1 serie al peso nuovo, poi 2, poi tutte.</div>
     <div class="ant-es risc"><div class="ant-foto">🔥</div><div class="cresci"><b>Riscaldamento</b><div class="tenue piccolo">8–10' cardio + 5' mobilità</div></div></div>`;
   G.esercizi.forEach((id, i) => {
     const s = spec(id, g), sg = suggerisci(id), det = SCHEDA.dettagli[id] || {};
     const foto = det.anim && det.anim.length ? ANIM.foto(det.anim[0]) : '';
     const coach = dati.modifiche[id] ? ' <small>🧑‍🏫</small>' : '';
     const serieRip = s.tipo === 'circuito' ? `${s.serie}–${s.serieMax} giri` : s.tipo === 'superset' ? `${s.serie} giri × ${ripTxt(Object.assign({}, partiDi(s)[0], { ripNota: '' }))}` : `${s.serie} × ${s.ripMin === s.ripMax ? s.ripMin : s.ripMin + '–' + s.ripMax}`;
-    const carico = s.tipo === 'kg' ? `${fk(sg.kg)} kg` : s.tipo === 'elastico' ? (imp().elastici[sg.banda] || '') : s.tipo === 'superset' ? `${fk(sg.parti[0].kg)} / ${fk(sg.parti[1].kg)} kg` : '';
+    const carico = s.tipo === 'kg' ? `${caricoTxt(sg, s.serie)} kg` : s.tipo === 'elastico' ? bandaTxt(sg, s.serie) : s.tipo === 'superset' ? `${caricoTxt(sg.parti[0], s.serie)} / ${caricoTxt(sg.parti[1], s.serie)} kg` : '';
     const freccia = sg.cl === 'su' ? '<span class="su">⬆</span>' : sg.cl === 'giu' ? '<span class="giu">⬇</span>' : '';
     const ultima = ultimaBreve(id);
     const sotto = s.tipo === 'superset' ? partiDi(s).map(p => p.nome).join(' + ') : '';
@@ -724,8 +824,8 @@ function vEsercizio() {
   h += `<div class="serie-di">${finito ? '✓ Esercizio completato' : `${giro ? 'Giro' : 'Serie'} ${fatte + 1} di ${tot}`}</div>`;
 
   // 1. obiettivo: serie × rip · recupero · peso
-  const pesoBox = s.tipo === 'kg' ? `<div><b class="num">${fk(sg.kg)}</b><small>kg consigliati</small></div>`
-    : s.tipo === 'elastico' ? `<div><b style="font-size:20px">${esc(imp().elastici[sg.banda] || '')}</b><small>elastico</small></div>` : '';
+  const pesoBox = s.tipo === 'kg' ? `<div><b class="num">${fk(serieDelPiano(sg, fatte).kg)}</b><small>${sg.ponte ? 'kg questa serie' : 'kg consigliati'}</small></div>`
+    : s.tipo === 'elastico' ? `<div><b style="font-size:20px">${esc(imp().elastici[serieDelPiano(sg, fatte).banda] || '')}</b><small>${sg.ponte ? 'in questa serie' : 'elastico'}</small></div>` : '';
   const ripBox = s.tipo === 'circuito' ? `${s.serie}–${s.serieMax}` : s.tipo === 'superset' ? `${s.serie}×${ripTxt(Object.assign({}, partiDi(s)[0], { ripNota: '' }))}` : `${s.serie}×${s.ripMin === s.ripMax ? s.ripMin : s.ripMin + '–' + s.ripMax}`;
   h += `<div class="target"><div><b class="num">${ripBox}</b><small>${giro ? 'giri' : 'serie × rip'}${s.ripNota ? ' ' + s.ripNota : ''}</small></div>
     <div><b class="num">${recTxt(s.recupero)}</b><small>recupero</small></div>${pesoBox}</div>`;
@@ -1126,11 +1226,12 @@ function vImpostazioni() {
     <div class="carta"><h2>Bilancieri</h2><div class="tenue piccolo">Servono per dirti quanti dischi mettere per lato. Metti 0 se il peso che segni è solo quello dei dischi.</div>
       <div class="campo"><span>Bilanciere olimpico (kg)</span><input type="number" inputmode="decimal" data-imp="bilanciere" value="${i.bilanciere}"></div>
       <div class="campo"><span>Trap bar (kg)</span><input type="number" inputmode="decimal" data-imp="trapbar" value="${i.trapbar}"></div>
-      <div class="campo"><span>Bilanciere del military press (kg)<br><span class="tenue piccolo">dischi da 5 · 2,5 · 1,75</span></span><input type="number" inputmode="decimal" data-imp="bilanciereCorto" value="${i.bilanciereCorto}"></div>
-      <div class="campo"><span>Sbarra a zig zag, curl e French (kg)<br><span class="tenue piccolo">dischi da 5 · 2,5 · 1,75</span></span><input type="number" inputmode="decimal" data-imp="bilanciereEz" value="${i.bilanciereEz}"></div></div>
+      <div class="campo"><span>Bilanciere del military press (kg)<br><span class="tenue piccolo">dischi da 1,75 · 2,5 · 5 · 10 · 15</span></span><input type="number" inputmode="decimal" data-imp="bilanciereCorto" value="${i.bilanciereCorto}"></div>
+      <div class="campo"><span>Sbarra a zig zag, curl e French (kg)<br><span class="tenue piccolo">dischi da 1,75 · 2,5 · 5 · 10 · 15</span></span><input type="number" inputmode="decimal" data-imp="bilanciereEz" value="${i.bilanciereEz}"></div></div>
     <div class="carta"><h2>Salti di peso</h2><div class="tenue piccolo">Il salto più piccolo che puoi fare nella tua palestra. Bilanciere: 2 × il disco più piccolo (dischi da 2,5 → 5 kg). Macchine e cavi: di quanto sale il pacco pesi. I manubri vanno di 1 kg fino a 10, poi di 2,5 kg (12,5 · 15 · 17,5…).</div>
       <div class="campo"><span>Bilanciere e trap bar (kg)</span><input type="number" inputmode="decimal" data-imp="saltoBilanciere" value="${i.saltoBilanciere}"></div>
-      <div class="campo"><span>Macchine e cavi (kg)</span><input type="number" inputmode="decimal" data-imp="saltoMacchina" value="${i.saltoMacchina}"></div></div>
+      <div class="campo"><span>Macchine e cavi (kg)</span><input type="number" inputmode="decimal" data-imp="saltoMacchina" value="${i.saltoMacchina}"></div>
+      <div class="campo"><span>Dischetti per i cavi (kg)<br><span class="tenue piccolo">da agganciare bene al pacco pesi; separati da uno spazio, vuoto se non li usi</span></span><input type="text" inputmode="text" class="largo" data-imp-dischetti value="${esc(i.dischettiCavi ?? '')}"></div></div>
     <div class="carta"><h2>📤 Export e analisi</h2><div class="tenue piccolo">I dati stanno solo su questo telefono. Ogni settimana: <b>Esporta</b> → «Salva su Drive» (cartella Palestra) → chiedi a Claude l'analisi. Claude ti rimanda un file <i>analisi_…json</i>: aprilo con <b>Importa</b> e lo trovi in Statistiche.</div>
       <button class="btn" style="margin-top:10px" data-a="esporta">📤 Esporta i dati</button>
       <button class="btn" data-a="importa">📥 Importa (analisi del coach o backup)</button>
@@ -1301,6 +1402,16 @@ const AZ = {
     else if (s.tipo === 'elastico') Object.assign(x, { banda: inp.banda, rip: inp.rip });
     else if (s.tipo === 'corpo') x.rip = inp.rip;
     else if (s.tipo === 'superset') x.parti = inp.parti.map(p => ({ kg: p.kg, rip: p.rip }));
+    // scalini: segna la serie pesante (nei livelli non toglie XP se è corta) e prepara il peso della prossima
+    const sg = suggerisci(idEff(id)), i = e.serie.length;
+    const piano = (g, fatta, prossima) => {
+      const v = serieDelPiano(g, i);
+      if (!g.ponte || (v.banda != null ? fatta.banda !== v.banda : Math.abs(fatta.kg - v.kg) > 0.01)) return;    // hai scelto tu un altro peso: resta quello
+      if (i < g.ponte.n) fatta.ponte = true;
+      if (i + 1 === g.ponte.n) Object.assign(prossima, serieDelPiano(g, i + 1));
+    };
+    if (s.tipo === 'kg' || s.tipo === 'elastico') piano(sg, x, inp);
+    else if (s.tipo === 'superset') sg.parti.forEach((g, k) => piano(g, x.parti[k], inp.parti[k]));
     e.serie.push(x);
     vibra(40);
     serieCompletata(id);
@@ -1474,7 +1585,7 @@ const AZ = {
     } else { chiudiFoglio(); avviso('Dolore segnato'); }
     nd = null;
   },
-  'elimina-dolore'(d) { doloriDi(d.id).splice(+d.i, 1); salva(); render(); },
+  'elimina-dolore'(d) { const l = doloriDi(d.id); l.splice(+d.i, 1); if (d.id !== 'generale' && !l.length) delete S().es[d.id].dolore; salva(); render(); },
   misure() { foglioMisure(); },
   'salva-misure'() {
     const num = id => { const v = parseFloat(String($('#m-' + id).value || '').replace(',', '.')); return isNaN(v) ? null : v; };
@@ -1533,6 +1644,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.dataset.impDischetti != null) { imp().dischettiCavi = t.value.trim(); salva(); }
   if (t.dataset.imp) { const v = parseFloat(String(t.value).replace(',', '.')); if (!isNaN(v) && v >= 0) { imp()[t.dataset.imp] = v; salva(); } }
   if (t.dataset.prof) { const k = t.dataset.prof; dati.profilo[k] = k === 'obiettivo' ? t.value.trim() : (parseFloat(t.value) || null); salva(); }
   if (t.dataset.impElastico) { imp().elastici[+t.dataset.impElastico] = t.value.trim() || IMP_DEFAULT.elastici[+t.dataset.impElastico]; salva(); }

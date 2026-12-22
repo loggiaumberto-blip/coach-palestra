@@ -210,15 +210,16 @@ const TRAGUARDI = (() => {
   forzaPC('forza', 'rumeni_0_65', '🥉', 'Femorali svegli', '8 stacchi rumeni con 0,65 volte il tuo peso', 'comune', 'rumeni', 0.65, 8);
   forzaPC('forza', 'rumeni_0_85', '🥈', 'Rumeni pesanti', '8 stacchi rumeni con 0,85 volte il tuo peso', 'raro', 'rumeni', 0.85, 8);
   forzaPC('forza', 'rumeni_1_1', '🥇', 'Catena posteriore', '8 stacchi rumeni con 1,1 volte il tuo peso', 'epico', 'rumeni', 1.1, 8);
-  // manubri: kg per manubrio, 8 ripetizioni
-  [['panca', 'pancamanubri', 'Panca', [[14, '🥉', 'comune'], [18, '🥈', 'noncomune'], [20, '🥇', 'raro'], [24, '💎', 'leggendario']], 8, '8 ripetizioni di panca piana con i manubri da'],
-    ['panca30', 'panca30', 'Petto alto', [[12, '🥉', 'comune'], [16, '🥈', 'noncomune'], [20, '🥇', 'epico']], 8, '8 ripetizioni di panca 30° con i manubri da'],
-    ['spalle', 'shoulderpress', 'Spalle', [[10, '🥉', 'comune'], [14, '🥈', 'noncomune'], [18, '🥇', 'epico']], 8, '8 shoulder press con i manubri da'],
-    ['rematore', 'rematoremanubrio', 'Rematore', [[18, '🥉', 'comune'], [24, '🥈', 'noncomune'], [30, '🥇', 'epico']], 8, '8 rematori per braccio con il manubrio da'],
+  // manubri: kg per manubrio, 8 ripetizioni. Solo pesi che in palestra ci sono (1–10, poi 12,5 · 15 · 17,5 …);
+  // il quarto valore è il numero nell'id quando il peso è cambiato (gli id salvati non si toccano)
+  [['panca', 'pancamanubri', 'Panca', [[15, '🥉', 'comune', 14], [17.5, '🥈', 'noncomune', 18], [20, '🥇', 'raro'], [25, '💎', 'leggendario', 24]], 8, '8 ripetizioni di panca piana con i manubri da'],
+    ['panca30', 'panca30', 'Petto alto', [[12.5, '🥉', 'comune', 12], [15, '🥈', 'noncomune', 16], [20, '🥇', 'epico']], 8, '8 ripetizioni di panca 30° con i manubri da'],
+    ['spalle', 'shoulderpress', 'Spalle', [[10, '🥉', 'comune'], [12.5, '🥈', 'noncomune', 14], [17.5, '🥇', 'epico', 18]], 8, '8 shoulder press con i manubri da'],
+    ['rematore', 'rematoremanubrio', 'Rematore', [[17.5, '🥉', 'comune', 18], [22.5, '🥈', 'noncomune', 24], [30, '🥇', 'epico']], 8, '8 rematori per braccio con il manubrio da'],
     ['alzate', 'alzate', 'Spalle larghe', [[5, '🥉', 'comune'], [7, '🥈', 'noncomune'], [9, '🥇', 'epico']], 12, '12 alzate laterali pulite con i manubri da'],
-    ['affondi', 'affondi', 'Affondi', [[10, '🥉', 'comune'], [14, '🥈', 'noncomune'], [18, '🥇', 'raro']], 8, '8 affondi per gamba con i manubri da']
-  ].forEach(([pre, es, nome, livelli, rip, desc]) => livelli.forEach(([kg, ic, r]) => forzaKg('forza', pre + '_' + kg, ic, nome + ' ' + kg, `${desc} ${kg} kg`, r, [es], kg, rip)));
-  T('forza', 'fondamentali', '🔱', 'Tris dei fondamentali', 'Squat col tuo peso, trap bar 1,1 e panca con i 18', 'raro', (c, res) => {
+    ['affondi', 'affondi', 'Affondi', [[10, '🥉', 'comune'], [12.5, '🥈', 'noncomune', 14], [17.5, '🥇', 'raro', 18]], 8, '8 affondi per gamba con i manubri da']
+  ].forEach(([pre, es, nome, livelli, rip, desc]) => livelli.forEach(([kg, ic, r, vecchio]) => forzaKg('forza', pre + '_' + (vecchio || kg), ic, nome + ' ' + fmt(kg), `${desc} ${fmt(kg)} kg`, r, [es], kg, rip)));
+  T('forza', 'fondamentali', '🔱', 'Tris dei fondamentali', 'Squat col tuo peso, trap bar 1,1 e panca con i 17,5', 'raro', (c, res) => {
     const ds = ['squat_pc', 'trap_1_1', 'panca_18'].map(id => res[id] && res[id].data);
     return R(ds.every(Boolean) ? Math.max(...ds) : null, ds.filter(Boolean).length, 3);
   });
@@ -245,7 +246,7 @@ const TRAGUARDI = (() => {
   [['pushdown', 'pushdown', '🔱', 'Push down +50%', 'noncomune'], ['estensione', 'estensionecavo', '🔱', 'Sopra la testa +50%', 'noncomune'], ['curlcavo', 'curlcavo', '💪', 'Curl al cavo +50%', 'noncomune'],
     ['croci', 'crocicavo', '🦋', 'Croci +50%', 'noncomune'], ['alzatecavo', 'alzatecavo', '🪽', 'Alzate al cavo +50%', 'raro'], ['facepull', 'facepull', '🎯', 'Face pull +50%', 'noncomune'],
     ['legext', 'legext', '🦿', 'Leg extension +50%', 'noncomune'], ['legcurl', 'legcurl', '🦵', 'Leg curl +50%', 'noncomune'], ['polpacci', 'polpacci', '🐄', 'Polpacci +50%', 'noncomune']]
-    .forEach(([pre, id, ic, nome, r]) => T('forza', pre + '_150', ic, nome, `${spec(id) ? spec(id).nome : nome}: una volta e mezzo il primo peso, con tutte le ripetizioni`, r, c => sopraPrimo(c, [id], 1.5)));
+    .forEach(([pre, id, ic, nome, r]) => T('forza', pre + '_150', ic, nome, `${spec(id) ? spec(id).nome : nome}: una volta e mezzo il primo peso, con almeno le ripetizioni minime`, r, c => sopraPrimo(c, [id], 1.5)));
 
   /* ======================= 5. DALL'ELASTICO AL CORPO LIBERO ======================= */
   const libera = (c, es, rip) => primaSB(c, [es], s => s.banda === c.L && s.rip >= rip, s => s.banda === c.L ? s.rip : 0);
@@ -298,29 +299,33 @@ const TRAGUARDI = (() => {
   // record di ripetizioni: più ripetizioni di sempre a un peso uguale o più alto. Massimo uno di tipo per esercizio per allenamento.
   function records(c) {
     if (c._rec) return c._rec;
-    const stato = {}, perAv = [], primi = {}, doppie = [], muri = [];
+    const stato = {}, perAv = [], primi = {}, presi = {}, doppie = [], muri = [];
     c.av.forEach((r, i) => {
       let n = 0;
       for (const v of c.voci[i]) {
         if (!v.id || !['kg', 'elastico', 'corpo'].includes(v.tipo)) continue;
-        if (v.serie.length >= v.nSerie && v.serie.every(x => (x.rip || 0) >= v.ripMax)) doppie.push(r.inizio);
         const val = x => v.tipo === 'kg' ? x.kg : v.tipo === 'elastico' ? (x.banda ?? 0) : 0;
         const st = stato[v.id];
+        // intervallo conquistato: ogni peso conta una volta sola (con la doppia progressione si resta anche settimane oltre il massimo)
+        if (v.serie.length >= v.nSerie && v.serie.every(x => (x.rip || 0) >= v.ripMax)) {
+          const m = Math.min(...v.serie.map(val));
+          if (presi[v.id] == null || m > presi[v.id] + 0.01) { presi[v.id] = m; doppie.push(r.inizio); }
+        }
         const buone = v.dolore ? [] : v.serie.filter(x => (x.rip || 0) >= v.ripMin);
         if (st) {
           const maxOra = buone.length ? Math.max(...buone.map(val)) : -Infinity;
           const peso = v.tipo !== 'corpo' && maxOra > st.best;
           const rip = buone.some(x => !st.serie.some(y => y.kg >= val(x) && y.rip >= x.rip));
           if (peso) {
-            const ult = st.massimi.slice(-4);
-            if (ult.length >= 4 && ult.every(m => m.v === ult[0].v) && r.inizio - ult[0].t >= 28 * DAY) muri.push(r.inizio);
+            // fermo = il record di peso è lo stesso da 4+ volte e 4 settimane (gli scalini non riusciti non contano)
+            if (st.volte >= 4 && r.inizio - st.da >= 28 * DAY) muri.push(r.inizio);
           }
           if (peso || rip) { n += (peso ? 1 : 0) + (rip ? 1 : 0); if (!primi[v.id]) primi[v.id] = r.inizio; }
         }
-        const s = stato[v.id] = stato[v.id] || { best: -Infinity, serie: [], massimi: [] };
-        for (const x of buone) s.best = Math.max(s.best, val(x));
+        const s = stato[v.id] = stato[v.id] || { best: -Infinity, serie: [], da: 0, volte: 0 };
+        const mx = buone.length ? Math.max(...buone.map(val)) : -Infinity;
+        if (mx > s.best) { s.best = mx; s.da = r.inizio; s.volte = 1; } else if (s.best > -Infinity) s.volte++;
         s.serie.push(...v.serie.map(x => ({ kg: val(x), rip: x.rip || 0 })));
-        s.massimi.push({ t: r.inizio, v: v.serie.length ? Math.max(...v.serie.map(val)) : 0 });
       }
       perAv.push([r.inizio, n]);
     });
@@ -332,9 +337,9 @@ const TRAGUARDI = (() => {
   [[10, 'comune'], [25, 'noncomune'], [50, 'raro'], [100, 'epico'], [200, 'leggendario']].forEach(([n, r]) => T('record', 'pr_' + n, '🏆', n + ' record', `${n} record personali (peso o ripetizioni)`, r, c => daCum(cumRec(c), n)));
   T('record', 'pr_giornata', '🌟', 'Giornata di gloria', '3 record nello stesso allenamento', 'comune', c => { const x = records(c).perAv.find(([, n]) => n >= 3); return R(x && x[0], Math.max(0, ...records(c).perAv.map(([, n]) => n)), 3); });
   T('record', 'pr_tris', '🎯', 'Tris di record', 'Almeno un record in 3 allenamenti di fila', 'noncomune', c => { let run = 0, data = null; for (const [t, n] of records(c).perAv) { run = n ? run + 1 : 0; if (run >= 3 && !data) data = t; } return R(data, run, 3); });
-  T('record', 'pr_collezionista', '🗂️', 'Collezionista', 'Almeno un record in ogni esercizio della scheda', 'raro', c => {
+  T('record', 'pr_collezionista', '🗂️', 'Collezionista', 'Almeno un record in ogni esercizio con pesi o elastico', 'raro', c => {
     const ids = new Set();
-    for (const g of SCHEDA.rotazione) for (const id of SCHEDA.giorni[g].esercizi) { const s = spec(id); if (s.tipo === 'superset') s.parti.forEach(p => ids.add(p.id)); else if (s.tipo !== 'circuito') ids.add(id); }
+    for (const g of SCHEDA.rotazione) for (const id of SCHEDA.giorni[g].esercizi) { const s = spec(id); if (s.tipo === 'superset') s.parti.forEach(p => ids.add(p.id)); else if (s.tipo === 'kg' || s.tipo === 'elastico') ids.add(id); }   // al TRX niente pesi: se parti da 3×12 non ci sarebbe un record
     const p = records(c).primi, ds = [...ids].map(id => p[id]);
     return R(ds.every(Boolean) ? Math.max(...ds) : null, ds.filter(Boolean).length, ids.size, ' esercizi');
   });
@@ -344,8 +349,8 @@ const TRAGUARDI = (() => {
     return R(data, run, 4, ' sett.');
   });
   T('record', 'pr_muro', '🧨', 'Muro sfondato', 'Record di peso in un esercizio fermo da almeno 4 volte e 4 settimane', 'raro', c => R(records(c).muri[0], 0, 0));
-  T('record', 'doppia_prog', '🪜', 'Intervallo conquistato', 'Tutte le serie al massimo dell\'intervallo: la volta dopo si sale di peso', 'comune', c => conta(records(c).doppie, 1));
-  T('record', 'doppia_prog_25', '🪜', 'Scalatore', '25 volte l\'intervallo conquistato', 'raro', c => conta(records(c).doppie, 25));
+  T('record', 'doppia_prog', '🪜', 'Intervallo conquistato', 'Tutte le serie di un esercizio al massimo dell\'intervallo', 'comune', c => conta(records(c).doppie, 1));
+  T('record', 'doppia_prog_25', '🪜', 'Scalatore', '25 intervalli conquistati: ogni peso conta una volta per esercizio', 'raro', c => conta(records(c).doppie, 25));
 
   /* ======================= 8. MISURE E CORPO ======================= */
   // in attesa se il peso scende più dell'1% a settimana (media di 4 settimane) o se il BMI è sotto 20
