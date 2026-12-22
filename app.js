@@ -2,7 +2,7 @@
    Tutto resta sul telefono (localStorage), funziona offline. */
 'use strict';
 
-const VERSIONE_APP = '3.2.1';
+const VERSIONE_APP = '3.3.0';
 const CHIAVE = 'cp-dati';
 const IMP_DEFAULT = {
   elastici: ['Molto spesso', 'Spesso', 'Medio', 'Sottile', 'Senza elastico'],
@@ -352,6 +352,7 @@ function vai(nome, extra = {}) {
 history.replaceState({ v: 0 }, '');
 history.pushState({ v: 1 }, '');
 window.addEventListener('popstate', () => {
+  if (FESTE.aperta()) { history.pushState({ v: 1 }, ''); return FESTE.chiudi(); }
   const foglioAperto = !$('#foglio').classList.contains('nascosto');
   if (vista.nome === 'home' && !foglioAperto) { history.back(); return; } // esce dall'app
   history.pushState({ v: 1 }, '');
@@ -396,7 +397,8 @@ function render() {
   const conNav = ['home', 'storico', 'stats', 'guida', 'impostazioni', 'progressi'].includes(v);
   app.innerHTML = html + (conNav ? navbar(v) : '');
   tick(true);
-  ANIM.avvia(); ANIM.inquadra();
+  ANIM.avvia(); ANIM.inquadra(); guardaStemmi();
+  if (v === 'home' && ultimoGrado) setTimeout(() => { if (vista.nome === 'home') FESTE.controlla(ultimoGrado); }, 600);
 }
 const ICONE = {
   campanella: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
@@ -966,7 +968,7 @@ function vFine() {
       <div class="stat"><b class="num">${a.serie}</b><small>serie fatte</small></div>
       <div class="stat"><b class="num">${Math.round(a.volume).toLocaleString('it-IT')}</b><small>kg sollevati</small></div></div>`;
   if (a.record.length) h += `<div class="carta"><h2>🏆 Record di oggi</h2>${a.record.map(r => `<div class="voce"><span>${esc(r)}</span></div>`).join('')}</div>`;
-  h += riepilogoGrado(rec);
+  h += `<div class="carta festa-carta"><h2>XP, livelli e statistiche</h2><div class="tenue piccolo">Salva l'allenamento per vedere quanto sei salito oggi.</div></div>`;
   // traguardi che si sbloccano salvando questo allenamento
   try {
     const nuovi = TRAGUARDI.nuovi(Object.assign({}, dati, { storico: [rec, ...dati.storico] }), dati.traguardi);
@@ -1020,6 +1022,7 @@ function vDettaglio(id) {
   if (dol.length) h += `<div class="carta"><h2>🤕 Dolori</h2>${dol.map(([n, d]) => `<div class="voce"><span>${rigaDolore(d)}<br><span class="tenue piccolo">${esc(n)}</span></span></div>`).join('')}</div>`;
   if (r.riscaldamento) h += `<div class="tenue piccolo" style="margin:6px 2px">🔥 Riscaldamento: ${r.riscaldamento.fatto ? 'fatto' : 'saltato'}${r.riscaldamento.minuti ? ' · ' + r.riscaldamento.minuti + ' min' : ''}${r.riscaldamento.spunte ? ' · ' + r.riscaldamento.spunte + ' esercizi di mobilità' : ''}</div>`;
   if (r.note) h += `<div class="carta"><h2>Note</h2>${esc(r.note).replace(/\n/g, '<br>')}</div>`;
+  if (dati.storico[0] === r) h += `<button class="btn" data-a="rivedi-riepilogo" data-id="${r.id}">Rivedi il riepilogo</button>`;
   h += `<button class="btn pericolo" data-a="elimina-allenamento" data-id="${r.id}">🗑 Elimina questo allenamento</button>`;
   return h;
 }
@@ -1391,9 +1394,12 @@ const AZ = {
       if (!confirm('Non hai segnato nessuna serie. Chiudere senza salvare?')) return;
     } else dati.storico.unshift(rec);
     dati.sessione = null; salva(); schermoAcceso(false);
-    vai('home'); avviso('Allenamento salvato 💪');
+    const salvato = dati.storico[0] === rec;
+    if (salvato) FESTE.riepilogo(rec, { nuove: () => daSvelare().length });   // si apre sopra la Home; i dati sono già salvati
+    vai('home'); if (!FESTE.aperta()) avviso('Allenamento salvato 💪');
     aggiornaTraguardi(true);
   },
+  'rivedi-riepilogo'(d) { const r = dati.storico.find(x => x.id === d.id); if (r) FESTE.riepilogo(r); },
   'annulla-allenamento'() {
     if (!confirm('Annullare l\'allenamento? Le serie di oggi non verranno salvate.')) return;
     dati.sessione = null; salva(); chiudiFoglio(); schermoAcceso(false); vai('home');
@@ -1558,6 +1564,7 @@ async function importa(file) {
   try {
     const d = JSON.parse(await file.text());
     if (d.app === 'coach-palestra' && d.tipo === 'analisi') return importaAnalisi(d);
+    if (d.app === 'coach-palestra' && d.tipo === 'misure') return importaMisure(d);
     if (d.app !== 'coach-palestra' || !Array.isArray(d.storico)) throw new Error('formato');
     if (!confirm(`Il backup contiene ${d.storico.length} allenamenti. Sostituire i dati attuali (${dati.storico.length} allenamenti)?`)) return;
     dati.storico = d.storico; dati.impostazioni = Object.assign({}, IMP_DEFAULT, d.impostazioni || {});
@@ -1570,10 +1577,31 @@ async function importa(file) {
     if (d.fotoFatte) Object.assign(dati.fotoFatte, d.fotoFatte);
     // traguardi: si tiene la data più vecchia; poi si ricalcolano sullo storico importato
     for (const [id, t] of Object.entries(d.traguardi || {})) if (!dati.traguardi[id] || t < dati.traguardi[id]) dati.traguardi[id] = t;
+    delete dati.gradoVisto;   // il grado del backup non è una salita: niente festa
     salva(); aggiornaTraguardi(false); avviso('Backup importato'); vai('home');
   } catch (e) { avviso('Questo file non è un backup di Coach Palestra'); }
 }
 
+/* file di sole misure preparato dal coach: { app, tipo: 'misure', data: 'AAAA-MM-GG', peso, misure: { vita, collo, … } }.
+   Aggiunge o corregge le misure di quel giorno e non tocca altro. */
+function importaMisure(d) {
+  const t = new Date(d.data + 'T07:30:00').getTime();
+  if (isNaN(t)) throw new Error('formato');
+  const g0 = giornoMs(t), m = {}, buono = (v, a, b) => typeof v === 'number' && v > a && v < b;
+  for (const c of CIRC) if (buono((d.misure || {})[c], 15, 200)) m[c] = d.misure[c];
+  if (buono(d.peso, 30, 250)) {
+    dati.pesate = dati.pesate.filter(p => giornoMs(p.t) !== g0);
+    dati.pesate.push({ t, kg: d.peso }); dati.pesate.sort((a, b) => b.t - a.t);
+    dati.profilo.peso = dati.pesate[0].kg;
+  }
+  if (Object.keys(m).length) {
+    const stesso = dati.misure.find(x => giornoMs(x.t) === g0);
+    if (stesso) Object.assign(stesso, m); else { const n = { t }; for (const c of CIRC) n[c] = m[c] ?? null; dati.misure.push(n); }
+    dati.misure.sort((a, b) => a.t - b.t);
+  }
+  salva(); vai('home'); avviso('Misure del ' + new Date(t).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' }) + ' aggiunte ✓');
+  aggiornaTraguardi(true);
+}
 function importaAnalisi(d) {
   d.id = d.id || ('analisi_' + (d.data || new Date().toISOString().slice(0, 10)));
   dati.analisi = dati.analisi.filter(a => a.id !== d.id);

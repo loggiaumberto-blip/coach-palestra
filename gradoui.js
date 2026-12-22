@@ -8,22 +8,33 @@ const it = n => Math.round(n).toLocaleString('it-IT');
 const calcolaGrado = () => { try { return GRADO.calcola(dati, OPZ_GRADO()); } catch (e) { console.warn('grado', e); return null; } };
 
 /* ---------- stemma (solo per il grado generale) ---------- */
-/* stemma del grado generale: i loghi «Art déco» scelti da Umberto il 22/12 (immagini in gradi/, ritagliate dalla
-   sua proposta 2), con un riflesso che passa sul logo e particelle che salgono: più il grado è alto, più sono. */
-const FILE_GRADO = { F: 'f', E: 'e', D: 'd', 'D+': 'd', C: 'c', 'C+': 'cp', B: 'b', 'B+': 'bp', A: 'a', 'A+': 'ap', 'A++': 'app', S: 's', 'S+': 'sp', 'S++': 'spp' };
-const PARTICELLE = [2, 3, 3, 4, 5, 6, 7, 8, 9, 11, 13, 14, 17, 22];
-function stemmaGrado(g) {
-  if (!FILE_GRADO[g]) g = 'F';
-  const t = GRADO.GRADI.findIndex(x => x[0] === g), S = g[0] === 'S', src = `gradi/${FILE_GRADO[g]}.webp`;
+/* stemma del grado generale: i loghi «Art déco» scelti da Umberto il 22/12, ridisegnati in vettoriale (loghi.js).
+   Gli effetti si aggiungono salendo di grado (stile in gradi.css):
+   F brace che respira · E riflesso · D/D+/C ventagli che si aprono (D+ gemme) · C+ ali che si muovono · B/B+ raggi che pulsano
+   A aura e gemme · A+ raggi più vivi · A++ onda d'urto · S sole che gira e stelle · S+ secondo sole · S++ scintille in orbita. */
+const PARTICELLE = [0, 0, 2, 3, 4, 5, 6, 8, 9, 11, 13, 14, 17, 22];
+const LUCCICHII = { 'D+': [[50, 29.6], [50, 79.6]], A: [[50, 28.3], [50, 81.2]], 'A+': [[50, 17], [50, 92]], 'A++': [[50, 15], [50, 94], [8, 25], [92, 25]],
+  S: [[50, 15.5], [9, 22], [91, 22]], 'S+': [[50, 13], [10, 21.5], [90, 21.5], [50, 95]], 'S++': [[50, 24.6], [50, 83.3], [9, 17], [91, 17], [15, 85], [85, 85]] };
+function stemmaGrado(g, { mini = false, nasce = false } = {}) {
+  if (!LOGHI[g]) g = 'F';
+  const t = GRADO.GRADI.findIndex(x => x[0] === g), S = g[0] === 'S', L = LOGHI[g];
   const col = S ? '#ffe08a' : GRADO.TINTE[t];
+  const img = (k, cl) => `<img src="${L[k]}" class="${cl}" alt="" draggable="false" decoding="sync">`;
   let part = '';
-  for (let i = 0; i < PARTICELLE[t]; i++) {
+  for (let i = 0; i < Math.ceil(PARTICELLE[t] * (mini ? .5 : 1)); i++) {
     const r = k => ((Math.sin((i + 1) * 12.9898 * k + t * 78.233) * 43758.5453) % 1 + 1) % 1;   // posizioni fisse, non casuali a ogni disegno
-    part += `<i style="--x:${(8 + r(1) * 84).toFixed(1)}%;--y:${(30 + r(2) * 62).toFixed(1)}%;--d:${(r(3) * 4).toFixed(2)}s;--t:${(2.6 + r(4) * 2.4).toFixed(2)}s;--s:${(2 + r(5) * (t >= 8 ? 3 : 2)).toFixed(1)}px"></i>`;
+    part += `<i style="--x:${(8 + r(1) * 84).toFixed(1)}%;--y:${(30 + r(2) * 62).toFixed(1)}%;--d:${(r(3) * -4).toFixed(2)}s;--t:${(2.6 + r(4) * 2.4).toFixed(2)}s;--s:${(2 + r(5) * (t >= 8 ? 3 : 2)).toFixed(1)}px"></i>`;
   }
-  return `<div class="stemma g${t}${S ? ' oro' : ''}" role="img" aria-label="Grado ${g}" style="--img:url(${src});--pc:${col};--giro:${(5.5 - t * 0.25).toFixed(2)}s">
-    <img src="${src}" alt="" draggable="false"><span class="lucido"></span>${g === 'D+' ? '<b class="piu-d">+</b>' : ''}<span class="particelle">${part}</span></div>`;
+  const luci = (LUCCICHII[g] || []).map(([x, y], i) => `<i class="luccica" style="left:${x}%;top:${y}%;--d:${(i * .9 - 4).toFixed(1)}s"></i>`).join('');
+  return `<div class="stemma g${t}${S ? ' oro' : ''}${nasce ? ' nasce' : ''}" role="img" aria-label="Grado ${g}" style="--img:url(${L.tutto});--pc:${col};--giro:${(6.5 - t * 0.28).toFixed(2)}s;--apre:${(1 + t * .27).toFixed(2)}deg">
+    ${t >= 8 || t === 0 ? '<span class="aura"></span>' : ''}${S ? '<span class="sole"></span>' : ''}${t >= 12 ? '<span class="sole due"></span>' : ''}${t >= 10 ? '<span class="onda"></span>' : ''}
+    ${L.raggi ? img('raggi', 'raggi-l') : ''}${L.ali ? `<span class="lato">${img('ali', 'ala')}</span><span class="lato dx">${img('ali', 'ala')}</span>` : ''}
+    ${img(L.base ? 'base' : 'tutto', 'base')}${t >= 1 ? '<span class="lucido"></span>' : ''}${luci}${t === 13 ? '<span class="orbita"><i></i><i></i><i></i></span>' : ''}
+    ${part ? `<span class="particelle">${part}</span>` : ''}</div>`;
 }
+/* i loghi fuori dallo schermo si fermano, per non consumare batteria */
+const osservaStemmi = 'IntersectionObserver' in window ? new IntersectionObserver(v => v.forEach(x => x.target.classList.toggle('fermo', !x.isIntersecting))) : null;
+function guardaStemmi() { if (osservaStemmi) { osservaStemmi.disconnect(); document.querySelectorAll('.stemma').forEach(e => osservaStemmi.observe(e)); } }
 
 /* badge semplice: lettera con il colore del grado */
 function badgeGrado(s) {
@@ -33,12 +44,16 @@ function badgeGrado(s) {
 const barraLin = f => `<div class="barra-lin"><i style="width:${Math.max(2, Math.min(100, Math.round((f || 0) * 100)))}%"></i></div>`;
 const sottoGrado = g => g.prossimo && g.punti != null ? `prossimo grado ${esc(g.prossimo)}<span class="num">${fmt1(g.mancano)} punti</span>` : g.punti == null ? '<span>da calibrare: servono le misure</span>' : '<span>grado massimo</span>';
 
+const tintaGrado = g => g.grado && g.grado[0] === 'S' ? '#f5c542' : g.tinta || '#4f7dff';
+
 /* in Home, per primo: grado e livello (si tocca per aprire Progressi) */
+let ultimoGrado = null;   // grado mostrato in Home: feste.js controlla se è salito
 function cartaHomeGrado() {
   const r = calcolaGrado();
+  ultimoGrado = r && r.stats.generale;
   if (!r) return '';
   const g = r.stats.generale, lv = r.livello;
-  return `<button class="carta eroe-grado home-grado tocca" data-a="nav" data-v="progressi">
+  return `<button class="carta eroe-grado home-grado tocca" data-a="nav" data-v="progressi" style="--tg:${tintaGrado(g)}">
     <div class="eroe-riga">${stemmaGrado(g.grado)}<div class="cresci">
       <div class="eroe-nome">GRADO ${esc(g.grado || 'F')}${g.punti != null ? ' · ' + fmt1(g.punti) + ' / 100' : ''}</div>
       <div class="lv-grande num"><small>LV</small>${lv.lv}</div>${barraLin(lv.frazione)}
@@ -64,7 +79,7 @@ function pannelloGrado() {
   if (!r) return '';
   const S = r.stats, lv = r.livello, g = S.generale;
   let h = r.avvisi.map(a => `<div class="carta avviso-grado">${esc(a.testo)}</div>`).join('');
-  h += `<div class="carta eroe-grado"><div class="eroe-riga">${stemmaGrado(g.grado)}<div class="cresci">
+  h += `<div class="carta eroe-grado" style="--tg:${tintaGrado(g)}"><div class="eroe-riga">${stemmaGrado(g.grado)}<div class="cresci">
       <div class="eroe-nome">GRADO ${esc(g.grado || 'F')}${g.punti != null ? ' · ' + fmt1(g.punti) + ' / 100' : ''}</div>
       <div class="lv-grande num"><small>LV</small>${lv.lv}</div>${barraLin(lv.frazione)}
       <div class="eroe-sotto">${sottoGrado(g)}</div></div></div>
@@ -80,36 +95,9 @@ function pannelloGrado() {
     h += `<div class="riga-gioco">${badgeGrado(s)}<span class="n">${esc(s.nome)}${s.settimana > 0 ? ` <span class="su">▲${fmt1(s.settimana)}</span>` : s.settimana < 0 ? ` <span class="giu">▼${fmt1(-s.settimana)}</span>` : ''}</span><span class="v num">${fmt1(s.punti)}</span>${barraLin(s.punti != null ? s.frazione : 0)}</div>
       <div class="sotto-riga tenue piccolo">${s.punti != null ? esc(s.obiettivo || '') : 'Da calibrare: servono ' + esc(s.manca || 'dati') + '.'}</div>`;
   }
-  h += `</div><div class="carta"><div class="etichetta">Tutti i gradi</div><div class="scala-stemmi">${GRADO.GRADI.map(([x]) => `<div class="${x === g.grado ? 'attuale' : ''}">${stemmaGrado(x)}<small>${x}</small></div>`).join('')}</div>
+  h += `</div><div class="carta"><div class="etichetta">Tutti i gradi</div><div class="scala-stemmi">${GRADO.GRADI.map(([x]) => `<div class="${x === g.grado ? 'attuale' : ''}">${stemmaGrado(x, { mini: true })}<small>${x}</small></div>`).join('')}</div>
     <div class="tenue piccolo">F è il tuo punto di partenza, A l'obiettivo, S un fisico ottimo. Il livello misura quanto ti alleni e sale sempre; i gradi seguono il corpo e la forza veri, quindi possono anche scendere.</div></div>`;
   return h;
-}
-
-/* fine allenamento: XP per reparto, livelli saliti, statistiche che si muovono */
-function riepilogoGrado(rec) {
-  let r;
-  try { r = GRADO.riepilogo(dati, rec, OPZ_GRADO()); } catch (e) { console.warn('grado', e); return ''; }
-  const rep = Object.entries(r.reparti).filter(([, x]) => x.xp > 0 || x.dopo > x.prima).sort((a, b) => b[1].xp - a[1].xp);
-  const tot = rep.reduce((a, [, x]) => a + x.xp, 0);
-  let h = `<div class="carta festa-carta"><h2>+${it(tot)} XP</h2>`;
-  for (const [, x] of rep) if (x.dopo > x.prima) h += `<div class="lv-up">▲ ${esc(x.nome)} +${x.dopo - x.prima} · livello <b>${x.dopo}</b></div>`;
-  if (Math.floor(r.livelloDopo) > Math.floor(r.livelloPrima)) h += `<div class="lv-up">▲ Livello generale <b>${Math.floor(r.livelloDopo)}</b></div>`;
-  for (const [, x] of rep) h += `<div class="voce"><span>${esc(x.nome)}</span><span class="num">+${it(x.xp)} XP · LV ${x.dopo}</span></div>`;
-  const d = r.dettaglio;
-  if (d) {
-    const parti = [];
-    if (d.extra) parti.push(`${d.extra} serie oltre il massimo (bonus)`);
-    if (d.record.length) parti.push(`${d.record.length} record (+XP)`);
-    if (d.fallite) parti.push(`${d.fallite} ${d.fallite === 1 ? 'serie non completata' : 'serie non completate'} (−XP)`);
-    if (r.bonusSett) parti.push('3ª seduta della settimana (+15%)');
-    if (parti.length) h += `<div class="tenue piccolo" style="margin-top:6px">${parti.join(' · ')}</div>`;
-  }
-  const mosse = Object.entries(r.diff).filter(([k, dd]) => k !== 'generale' && dd.delta && Math.abs(dd.delta) >= 0.1);
-  if (mosse.length) h += `<div class="etichetta" style="margin-top:10px">Statistiche</div>`;
-  for (const [k, dd] of mosse) h += `<div class="voce"><span>${esc(r.dopo.stats[k].nome)}</span><span class="num ${dd.delta > 0 ? 'su' : 'giu'}">${fmt1(dd.prima)} → <b>${fmt1(dd.dopo)}</b>${dd.gradoDopo !== dd.gradoPrima ? ` · ${esc(dd.gradoPrima)} → <b>${esc(dd.gradoDopo)}</b>` : ''}</span></div>`;
-  const gen = r.dopo.stats.generale;
-  if (gen.prossimo && gen.punti != null) h += `<div class="tenue piccolo" style="margin-top:6px">Grado generale ${esc(gen.grado)} · mancano ${fmt1(gen.mancano)} punti a ${esc(gen.prossimo)}</div>`;
-  return h + `</div>`;
 }
 
 /* medaglia dei traguardi (al posto delle emoji): colore della rarità, grigia se non ancora sbloccata, «?» se segreta */

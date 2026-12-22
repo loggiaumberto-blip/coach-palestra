@@ -1,8 +1,8 @@
 /* Coach Palestra – livello e gradi.
-   Grado generale: logo «Art déco» (immagini in gradi/, scelte da Umberto il 22/12) con riflesso e particelle. Reparti e statistiche: badge con il colore del grado.
+   Grado generale: logo «Art déco» (SVG in gradi/, scelti da Umberto il 22/12) con riflesso e particelle. Reparti e statistiche: badge con il colore del grado.
    Barre lineari, nessuna emoji. */
 
-.eroe-grado { background: radial-gradient(120% 90% at 20% 0%, #1a1e33 0%, var(--carta) 70%); border: 1px solid #262a45; }
+.eroe-grado { background: radial-gradient(120% 90% at 20% 0%, color-mix(in srgb, var(--tg, #4f7dff) 14%, #171b2c) 0%, var(--carta) 70%); border: 1px solid #262a45; }
 .eroe-riga { display: flex; align-items: center; gap: 6px; }
 .eroe-riga .stemma { width: 112px; flex: none; margin: -6px 8px -6px -2px; }
 .eroe-nome { font-size: 12px; color: #8a90b5; letter-spacing: 1px; font-weight: 600; }
@@ -46,27 +46,65 @@
 
 .avviso-grado { border-left: 3px solid var(--arancio); }
 
-/* logo del grado: immagine + riflesso che passa (solo sul logo, grazie alla maschera) + particelle */
+/* ---------- logo del grado: livelli separati (raggi, ali, base) + effetti che si aggiungono salendo ----------
+   Si animano solo transform e opacity: restano nitidi e pesano poco sul telefono. */
 .stemma { position: relative; aspect-ratio: 100 / 120; isolation: isolate; }
-.stemma img { width: 100%; height: 100%; display: block; user-select: none; -webkit-user-drag: none;
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--pc) 30%, transparent)); }
-.stemma .lucido { position: absolute; inset: 0; pointer-events: none;
-  -webkit-mask: var(--img) center / 100% 100% no-repeat; mask: var(--img) center / 100% 100% no-repeat;
-  background: linear-gradient(110deg, transparent 38%, rgba(255, 255, 255, .55) 48%, rgba(255, 255, 255, .85) 50%, rgba(255, 255, 255, .55) 52%, transparent 62%) no-repeat;
-  background-size: 300% 100%; mix-blend-mode: overlay; animation: st-lucido var(--giro) ease-in-out infinite; }
-.stemma.g8 .lucido, .stemma.g9 .lucido, .stemma.g10 .lucido, .stemma.oro .lucido { mix-blend-mode: screen; opacity: .8; }
-.stemma.oro img { filter: drop-shadow(0 0 10px rgba(255, 210, 90, .45)); }
-.stemma.g13 img { animation: st-pulsa 2.6s ease-in-out infinite; }
-@keyframes st-lucido { 0% { background-position: 120% 0; } 55%, 100% { background-position: -20% 0; } }
-@keyframes st-pulsa { 50% { filter: drop-shadow(0 0 16px rgba(255, 220, 120, .75)); } }
+.stemma img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-drag: none; }
+.stemma .lato { position: absolute; inset: 0; } .stemma .lato.dx { transform: scaleX(-1); }
+.stemma.fermo, .stemma.fermo * { animation-play-state: paused !important; }
+
+/* ventagli e ali: si aprono piano, sempre di più (--apre cresce con il grado) */
+.stemma .ala { transform-origin: 46% 60%; animation: st-ala 4.6s ease-in-out infinite; }
+.stemma.g2 .ala, .stemma.g3 .ala { transform-origin: 28% 71%; }
+.stemma.g4 .ala { transform-origin: 50% 90%; }
+.stemma.g8 .ala, .stemma.g9 .ala, .stemma.g10 .ala { animation-duration: 3.8s; }
+.stemma.oro .ala { animation: st-ala-oro 5.2s ease-in-out infinite; }
+@keyframes st-ala { 0%, 100% { transform: rotate(calc(var(--apre) * -.5)); } 50% { transform: rotate(var(--apre)); } }
+@keyframes st-ala-oro { 0%, 60%, 100% { transform: rotate(calc(var(--apre) * -.5)); } 25% { transform: rotate(var(--apre)); } 70% { transform: rotate(calc(var(--apre) * .9)); } 78% { transform: rotate(calc(var(--apre) * -.3)); } 87% { transform: rotate(calc(var(--apre) * .7)); } }
+
+/* raggi: dal B in su pulsano */
+.stemma .raggi-l { transform-origin: 50% 54.6%; animation: st-raggi 3.2s ease-in-out infinite; }
+.stemma.g9 .raggi-l, .stemma.g10 .raggi-l, .stemma.oro .raggi-l { animation-duration: 2.2s; }
+@keyframes st-raggi { 0%, 100% { transform: scale(.95); opacity: .5; } 50% { transform: scale(1.05); opacity: 1; } }
+
+/* aura: brace sull'F, luce piena da A in su */
+.stemma .aura { position: absolute; inset: 2% -6%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--pc) 55%, transparent), transparent); opacity: .35; animation: st-aura 3.4s ease-in-out infinite; }
+.stemma.g0 .aura { inset: 22% 12%; animation-duration: 5s; }
+.stemma.oro .aura { inset: -4% -14%; }
+@keyframes st-aura { 0%, 100% { transform: scale(.88); opacity: .22; } 50% { transform: scale(1.06); opacity: .6; } }
+
+/* onda d'urto lenta: da A++ */
+.stemma .onda { position: absolute; left: 10%; right: 10%; top: 21%; aspect-ratio: 1; border-radius: 50%; border: 1.5px solid var(--pc); opacity: 0; animation: st-onda 4.2s ease-out infinite; }
+@keyframes st-onda { 0% { transform: scale(.35); opacity: 0; } 12% { opacity: .75; } 55%, 100% { transform: scale(1.3); opacity: 0; } }
+
+/* sole che gira dietro agli S, due in senso opposto da S+ */
+.stemma .sole { position: absolute; left: -16%; right: -16%; top: -.6%; aspect-ratio: 1; border-radius: 50%; opacity: .5;
+  background: repeating-conic-gradient(rgba(255, 214, 102, .55) 0 4deg, transparent 7deg 22.5deg); -webkit-mask: radial-gradient(closest-side, #000 30%, transparent 96%); mask: radial-gradient(closest-side, #000 30%, transparent 96%); animation: st-gira 26s linear infinite; }
+.stemma .sole.due { opacity: .4; background: repeating-conic-gradient(from 9deg, rgba(255, 246, 205, .6) 0 2deg, transparent 4deg 30deg); animation: st-gira 38s linear infinite reverse; }
+@keyframes st-gira { to { transform: rotate(360deg); } }
+
+/* riflesso che attraversa il logo (dall'E) */
+.stemma .lucido { position: absolute; inset: 0; pointer-events: none; overflow: hidden; -webkit-mask: var(--img) center / 100% 100% no-repeat; mask: var(--img) center / 100% 100% no-repeat; }
+.stemma .lucido::before { content: ''; position: absolute; inset: 0 -20%; background: linear-gradient(110deg, transparent 40%, rgba(255, 255, 255, .5) 49%, rgba(255, 255, 255, .7) 50%, rgba(255, 255, 255, .5) 51%, transparent 60%); transform: translateX(-100%); animation: st-lucido var(--giro) ease-in-out infinite; }
+.stemma.g1 .lucido, .stemma.g2 .lucido { opacity: .55; }
+@keyframes st-lucido { 0% { transform: translateX(-100%); } 45%, 100% { transform: translateX(100%); } }
+
+/* luccichii a stella su gemme e punte (D+, da A in su) */
+.stemma .luccica { position: absolute; width: 16%; aspect-ratio: 1; margin: -8% 0 0 -8%; background: #fff; clip-path: polygon(50% 0, 56% 44%, 100% 50%, 56% 56%, 50% 100%, 44% 56%, 0 50%, 44% 44%); opacity: 0; animation: st-luccica 4.4s ease-in-out var(--d) infinite; }
+.stemma.g3 .luccica { width: 11%; margin: -5.5% 0 0 -5.5%; }
+@keyframes st-luccica { 0%, 70%, 100% { transform: scale(.1) rotate(0); opacity: 0; } 82% { transform: scale(1) rotate(45deg); opacity: 1; } }
+
+/* scintille in orbita: solo S++ */
+.stemma .orbita { position: absolute; inset: 4% -8%; animation: st-gira 7s linear infinite; pointer-events: none; }
+.stemma .orbita i { position: absolute; left: 50%; top: 0; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: #fffbe0; box-shadow: 0 0 8px 2px #ffd666; }
+.stemma .orbita i:nth-child(2) { top: 72%; left: 7%; } .stemma .orbita i:nth-child(3) { top: 72%; left: 93%; }
+
 .stemma .particelle { position: absolute; inset: -6% -10%; pointer-events: none; }
 .stemma .particelle i { position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s); border-radius: 50%; opacity: 0;
-  background: radial-gradient(circle, #fff 0 30%, var(--pc) 60%, transparent 72%); box-shadow: 0 0 6px var(--pc);
-  animation: st-part var(--t) ease-in-out var(--d) infinite; }
-.stemma.oro .particelle i:nth-child(3n) { border-radius: 0; background: #fff8d8; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); width: calc(var(--s) * 2.2); height: calc(var(--s) * 2.2); box-shadow: none; }
+  background: radial-gradient(circle, #fff 0 30%, var(--pc) 60%, transparent 72%); animation: st-part var(--t) ease-in-out var(--d) infinite; }
+.stemma.oro .particelle i:nth-child(3n) { border-radius: 0; background: #fff8d8; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); width: calc(var(--s) * 2.2); height: calc(var(--s) * 2.2); }
 @keyframes st-part { 0% { opacity: 0; transform: translateY(6px) scale(.6); } 25% { opacity: 1; } 70% { opacity: .8; } 100% { opacity: 0; transform: translateY(-26px) scale(1.1); } }
-.stemma .piu-d { position: absolute; left: 63%; top: 33%; font: 900 18px/1 Georgia, serif; color: #f0a070; text-shadow: 0 0 4px #c2410c, 0 1px 0 #5a1a06; }
-@media (prefers-reduced-motion: reduce) { .stemma .lucido, .stemma .particelle i, .stemma.g13 img { animation: none; } .stemma .particelle { display: none; } }
+@media (prefers-reduced-motion: reduce) { .stemma, .stemma * { animation: none !important; } .stemma .particelle, .stemma .lucido, .stemma .onda, .stemma .luccica { display: none; } }
 
 /* ---------- carte dei traguardi da scoprire ---------- */
 .sblocca-carte { display: flex !important; align-items: center; gap: 14px; width: 100%; text-align: left; color: var(--testo); font: inherit;

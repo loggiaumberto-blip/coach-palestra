@@ -638,11 +638,12 @@
     for (const k of Object.keys(b.stats)) diff[k] = {
       prima: a.stats[k].punti, dopo: b.stats[k].punti,
       delta: a.stats[k].punti != null && b.stats[k].punti != null ? tondo(b.stats[k].punti - a.stats[k].punti, 1) : null,
-      gradoPrima: a.stats[k].grado, gradoDopo: b.stats[k].grado
+      gradoPrima: a.stats[k].grado, gradoDopo: b.stats[k].grado,
+      frazionePrima: a.stats[k].frazione, frazioneDopo: b.stats[k].frazione, tintaPrima: a.stats[k].tinta, tintaDopo: b.stats[k].tinta
     };
     const ultima = b.eventi.filter(e => gInizio(e.t) === gInizio(num(sessione.inizio))).pop();
     const reparti = {};
-    for (const r of REPARTI) reparti[r] = { nome: NOMI_REP[r], prima: a.livello.reparti[r].lv, dopo: b.livello.reparti[r].lv, xp: ultima ? ultima.xp[r] : 0, frazione: b.livello.reparti[r].frazione };
+    for (const r of REPARTI) reparti[r] = { nome: NOMI_REP[r], prima: a.livello.reparti[r].lv, dopo: b.livello.reparti[r].lv, xp: ultima ? ultima.xp[r] : 0, frazionePrima: a.livello.reparti[r].frazione, frazione: b.livello.reparti[r].frazione };
     return { reparti, dettaglio: ultima ? ultima.det : null, bonusSett: ultima ? ultima.bonus : false, livelloPrima: a.livello.valore, livelloDopo: b.livello.valore, diff, dopo: b };
   }
 
