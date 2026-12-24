@@ -38,7 +38,7 @@
     progresso: { A: 1.5, S: 1.85, SS: 2.1, span: 0.5 }
   };
   // costanza: valore 0–1 (vedi costanzaAl); ancore fisse, non dipende dalla partenza
-  const ANC_COSTANZA = [[0.1, 0], [0.8, P_A], [0.92, P_S], [1, P_SS]];   // 2 a settimana ≈ D, 3 a settimana per un anno ≈ S
+  const ANC_COSTANZA = [[0.1, 0], [0.8, P_A], [0.92, P_S], [1, P_SS]];   // 2 a settimana ≈ D, settimane complete per un anno = S++
   const PESI = { massa: 0.25, definizione: 0.25, proporzioni: 0.2, forza: 0.15, costanza: 0.15 };
   const PESI_PROP = { vspalle: 0.5, braccio: 0.2, petto: 0.15, coscia: 0.15 };
   const LIFT_FORZA = ['squat', 'trapbar', 'pancamanubri', 'trazioni'];
@@ -52,6 +52,22 @@
   const NOMI = { massa: 'Massa muscolare', definizione: 'Definizione', proporzioni: 'Proporzioni', forza: 'Forza', costanza: 'Costanza' };
   const RIR = { facile: 4, giusto: 2, duro: 0.5 };
   const AIUTO_ELASTICO = [32, 24, 16, 9];   // kg tolti da ogni elastico, dal più spesso; l'ultimo della lista = senza
+
+  /* ---------- quanti giorni a settimana e settimane di chiusura ----------
+     dati.programmi = [{ da: ms, n: 3 o 4 }]: ogni settimana si giudica con la scheda che c'era in quel momento
+     (se cambia a metà settimana vale l'obiettivo più basso). dati.chiuse = ['AAAA-MM-GG'] = lunedì delle settimane
+     con la palestra chiusa: non contano mai contro. */
+  const isoG = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  function obiettivoSett(dati, l) {
+    const p = (Array.isArray(dati.programmi) ? dati.programmi : []).filter(x => x && (x.n === 3 || x.n === 4) && isFinite(x.da)).sort((a, b) => a.da - b.da);
+    if (!p.length) return 3;
+    const fine = lunedi(l + 8 * GIORNO), prima = p.filter(x => x.da <= l).pop();
+    const attivi = p.filter(x => x.da > l && x.da < fine).concat(prima || (p[0].da >= fine ? p[0] : []));
+    return Math.min(...attivi.map(x => x.n));
+  }
+  const settChiusa = (dati, l) => Array.isArray(dati.chiuse) && dati.chiuse.includes(isoG(l));
+  // punteggio della settimana secondo l'obiettivo: con 3 giorni, 3 su 3 vale il massimo
+  const PUNTI_SETT = { 3: [0, 0.35, 0.7, 1], 4: [0, 0.25, 0.55, 0.85, 1] };
 
   /* ---------- utilità ---------- */
   // oltre 15 ripetizioni la stima del massimale è meno sicura: contano metà, fino a 25 (la doppia progressione sui cavi leggeri arriva a 20)
@@ -245,6 +261,16 @@
       }
       return (storieMax[id] = out);
     };
+    // esercizi che ci sono solo in una delle due schede (trap bar): quando la scheda non li prevede la Forza non cala
+    const nelProgramma = (n, id) => (sc.programmi[n].rotazione || []).some(g => sc.giorni[g].esercizi.some(e => e === id || ((spec(e) || {}).parti || []).some(p => p.id === id)));
+    const programmi = (Array.isArray(dati.programmi) ? dati.programmi : []).filter(x => x && sc.programmi && sc.programmi[x.n] && isFinite(x.da)).sort((a, b) => a.da - b.da);
+    const soloInUna = id => { const v = Object.keys(sc.programmi || {}).map(n => nelProgramma(n, id)); return v.includes(true) && v.includes(false); };
+    const settFermo = (id, u, d) => {                     // settimane senza farlo, contando solo quelle in cui la scheda lo prevede
+      if (!programmi.length || !soloInUna(id)) return (d - u) / SETT;
+      let ms = 0;
+      programmi.forEach((p, i) => { const a = i ? p.da : -Infinity, b = programmi[i + 1] ? programmi[i + 1].da : Infinity; if (nelProgramma(p.n, id)) ms += Math.max(0, Math.min(d, b) - Math.max(u, a)); });
+      return ms / SETT;
+    };
     const maxAl = (id, d) => {                            // il migliore delle ultime 6 settimane, poi cala piano
       const l = maxDi(id);
       let i = l.length - 1;
@@ -253,21 +279,24 @@
       let best = null;
       for (let j = i; j >= 0 && l[j].t >= d - 42 * GIORNO; j--) if (best == null || l[j].v > best) best = l[j].v;
       if (best != null) return best;
-      const u = l[i], sett = (d - u.t) / SETT;
-      return u.v * Math.max(0.8, 1 - 0.015 * (sett - 6));
+      const u = l[i], sett = settFermo(id, u.t, d);
+      return u.v * Math.max(0.8, 1 - 0.015 * Math.max(0, sett - 6));
     };
-    return { dati, sc, spec, h, g0, oggi, pesate, misure, sedute, valide, perSett, settimane, indice, aiuto, peso, campo, partenza, pesoPartenza, maxDi, maxAl, serieEs, nSerie };
+    return { dati, sc, spec, h, g0, oggi, pesate, misure, sedute, valide, perSett, settimane, indice, aiuto, peso, campo, partenza, pesoPartenza, maxDi, maxAl, settFermo, serieEs, nSerie };
   }
 
   /* ---------- le statistiche a una certa data ---------- */
-  /* Costanza = metà «come vai adesso» (media delle ultime 8 settimane: 0→0, 1→0,25, 2→0,55, 3→0,85, 4→1)
-     + metà «da quanto tempo» (settimane con 3+ allenamenti nell'ultimo anno, ne bastano 45: le vacanze non azzerano niente). */
+  /* Costanza = metà «come vai adesso» (media delle ultime 8 settimane, punteggi in PUNTI_SETT secondo i giorni della scheda)
+     + metà «da quanto tempo» (settimane con 3+ allenamenti nell'ultimo anno, ne bastano 45: le vacanze non azzerano niente).
+     Le settimane con la palestra chiusa si saltano, a meno che non alzino la media. */
   const BUONE_ANNO = 45;
   function costanzaAl(D, d, extra = 0) {
     if (!D.g0) return null;
     const lunD = lunedi(d), g0g = gInizio(D.g0);
-    const punteggio = n => [0, 0.25, 0.55, 0.85, 1][Math.min(n, 4)];
-    const sc = n => { const k = Math.floor(n), f = n - k; return punteggio(k) + (k < 4 ? f * (punteggio(k + 1) - punteggio(k)) : 0); };
+    const sc = s => {
+      const P = PUNTI_SETT[s.ob], n = Math.min(s.n, s.ob), k = Math.floor(n);
+      return P[k] + (k < s.ob ? (n - k) * (P[k + 1] - P[k]) : 0);
+    };
     const sett = [];
     const W = D.settimane;
     for (let i = 0; i < W.length && W[i] <= lunD; i++) {
@@ -279,13 +308,15 @@
       const fine = W[i + 1] ?? lunedi(l + 8 * GIORNO);
       const giorni = Math.round((fine - Math.max(l, g0g)) / GIORNO);
       if (giorni < 7 && giorni > 0) n = Math.min(4, Math.round(n * 7 / giorni * 10) / 10);   // prima settimana a metà
-      sett.push({ l, n, finita: fine - 1 <= d });
+      sett.push({ l, n, ob: obiettivoSett(D.dati, l), finita: fine - 1 <= d, chiusa: settChiusa(D.dati, l) });
     }
-    const finite = sett.filter(s => s.finita), ultime = finite.slice(-8), corr = sett.find(s => !s.finita);
-    let lista = ultime.map(s => sc(s.n));
-    if (corr) { const c = sc(corr.n); if (!lista.length || c > media(lista)) lista = lista.concat(c).slice(-8); }
+    const aperte = sett.filter(s => !s.chiusa || s.n >= s.ob);
+    const finite = aperte.filter(s => s.finita), ultime = finite.slice(-8), corr = aperte.find(s => !s.finita);
+    let lista = ultime.map(sc);
+    if (!lista.length) lista = sett.filter(s => s.chiusa && s.n > 0).slice(-1).map(sc);   // solo settimane chiuse: si tiene quello che hai fatto
+    if (corr) { const c = sc(corr); if (!lista.length || c > media(lista)) lista = lista.concat(c).slice(-8); }
     const avg = media(lista) ?? 0;
-    const buone = sett.slice(-52).filter(s => s.n >= 3).length;
+    const buone = aperte.slice(-52).filter(s => s.n >= 3).length;
     return { valore: 0.5 * avg + 0.5 * Math.min(1, buone / BUONE_ANNO), media: avg, buone };
   }
 
@@ -409,7 +440,10 @@
     cap1: 10, cap2: 16,  // per muscolo e per seduta: oltre 10 serie valgono metà, oltre 16 niente
     record: 20, maxRecord: 3, bonusSett: 0.15, maxBonusRip: 0.3, penale: 3.5,
     // con la scheda Upper/Lower le gambe e le braccia fanno molte più serie: questi fattori fanno salire tutti i reparti allo stesso passo
-    fattore: { petto: 1.3, schiena: 1.0, spalle: 1.25, braccia: 0.75, gambe: 0.72, addome: 1.35 }
+    fattore: { petto: 1.3, schiena: 1.0, spalle: 1.25, braccia: 0.75, gambe: 0.72, addome: 1.35 },
+    // Lower unico (scheda a 3 giorni): una seduta sola deve valere come le due di prima. Vale solo per quel giorno,
+    // così passando da 3 a 4 giorni (o al contrario) gli XP già presi non cambiano
+    fattoreGiorno: { L: { gambe: 1.3, addome: 2.4 } }
   };
   const costoLivello = L => LIV.k * Math.exp(LIV.b * L);
   function livelloDaXP(partenza, xp) {
@@ -502,8 +536,8 @@
       }
       const l = lunedi(s.t), n = (settN.get(l) || 0) + 1; settN.set(l, n);
       const bonus = n >= 3 ? 1 + LIV.bonusSett : 1;
-      const xp = {};
-      for (const rep of REPARTI) xp[rep] = Math.max(0, Math.round(LIV.base * (LIV.fattore[rep] || 1) * (acc[rep].pos + acc[rep].neg) * bonus));
+      const xp = {}, fg = LIV.fattoreGiorno[s.r.giorno] || {};
+      for (const rep of REPARTI) xp[rep] = Math.max(0, Math.round(LIV.base * (fg[rep] || LIV.fattore[rep] || 1) * (acc[rep].pos + acc[rep].neg) * bonus));
       out.push({ t: s.t, xp, det, bonus: bonus > 1 });
     }
     return out;
@@ -556,7 +590,7 @@
         return `${dopo[0]} con circa +${f(Math.max(0.1, r * vita - spalle))} cm di spalle (o ${f(Math.max(0.1, vita - spalle / r))} cm di vita in meno)`;
       }
     }
-    if (k === 'costanza') return `${dopo[0]}: continua con 3–4 allenamenti a settimana`;
+    if (k === 'costanza') return `${dopo[0]}: continua con ${obiettivoSett(D.dati, lunedi(d))} allenamenti a settimana`;
     return `${dopo[0]} tra ${f(target - p)} punti`;
   }
 
@@ -607,13 +641,14 @@
     if (D.g0 && stats.costanza.punti != null) {
       const lun = lunedi(d), dom = lunedi(lun + 8 * GIORNO) - 1, giorniRest = Math.round((dom - d) / GIORNO);
       const fatti = D.valide.filter(s => s.t >= lun && s.t <= d).length;
-      if (fatti < 3 && giorniRest <= 4) {
+      const ob = obiettivoSett(D.dati, lun);
+      if (fatti < 3 && giorniRest <= 4 && !settChiusa(D.dati, lun)) {
         const p = costanzaAl(D, dom);
         const gOra = GRADI.findIndex(g => g[0] === stats.costanza.grado);
         const pFine = puntiDa(p.valore, ANC_COSTANZA);
         if (gOra >= 0 && pFine < GRADI[gOra][1] - ISTERESI) {
           let serve = 0;
-          for (let n = 1; n <= 4 - fatti && n <= giorniRest + 1; n++) {
+          for (let n = 1; n <= ob - fatti && n <= giorniRest + 1; n++) {
             const q = costanzaAl(D, dom, n);
             if (puntiDa(q.valore, ANC_COSTANZA) >= GRADI[gOra][1] - ISTERESI) { serve = n; break; }
           }
@@ -625,7 +660,7 @@
     if (ultP != null && d - ultP > 10 * GIORNO) out.push({ tipo: 'peso', testo: `L'ultimo peso è di ${Math.floor((d - ultP) / GIORNO)} giorni fa: pesati lunedì mattina.` });
     for (const id of LIFT_FORZA) {
       const l = D.maxDi(id).filter(x => x.t <= d);
-      if (l.length && d - l[l.length - 1].t > 42 * GIORNO) out.push({ tipo: 'forza', testo: `${(D.spec(id) && D.spec(id).nome) || id}: non lo fai da più di 6 settimane, la Forza inizia a calare.` });
+      if (l.length && D.settFermo(id, l[l.length - 1].t, d) > 6) out.push({ tipo: 'forza', testo: `${(D.spec(id) && D.spec(id).nome) || id}: non lo fai da più di 6 settimane, la Forza inizia a calare.` });
     }
     return out;
   }
@@ -650,7 +685,7 @@
     return { reparti, dettaglio: ultima ? ultima.det : null, bonusSett: ultima ? ultima.bonus : false, livelloPrima: a.livello.valore, livelloDopo: b.livello.valore, diff, dopo: b };
   }
 
-  const GRADO = { calcola, riepilogo, GRADI, TINTE, OB, PESI, LIV, REPARTI, NOMI_REP, MAPPA, costoLivello, livelloDaXP, grassoMarina, puntiDa, ancore, gradoDa };
+  const GRADO = { obiettivoSett, settChiusa, calcola, riepilogo, GRADI, TINTE, OB, PESI, LIV, REPARTI, NOMI_REP, MAPPA, costoLivello, livelloDaXP, grassoMarina, puntiDa, ancore, gradoDa };
   if (typeof module !== 'undefined' && module.exports) module.exports = GRADO;
   glob.GRADO = GRADO;
 })(typeof window !== 'undefined' ? window : globalThis);

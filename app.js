@@ -2,7 +2,7 @@
    Tutto resta sul telefono (localStorage), funziona offline. */
 'use strict';
 
-const VERSIONE_APP = '3.4.0';
+const VERSIONE_APP = '3.5.0';
 const CHIAVE = 'cp-dati';
 const IMP_DEFAULT = {
   elastici: ['Molto spesso', 'Spesso', 'Medio', 'Sottile', 'Senza elastico'],
@@ -33,8 +33,16 @@ function carica() {
   d.daSvelare = Array.isArray(d.daSvelare) ? d.daSvelare : []; // traguardi raggiunti ma ancora da scoprire (carte in Home)
   pulisciTraguardi(d);
   d.fotoFatte = d.fotoFatte || {}; // settimane in cui le foto del fisico sono state fatte
+  // quanti giorni a settimana, con la data di ogni cambio: { da: ms, n: 3 o 4 }. Dal giorno zero 3 (deciso da Umberto il 24/12)
+  d.programmi = programmiValidi(d.programmi);
+  // lunedì delle settimane con la palestra chiusa ('AAAA-MM-GG'); quella di Natale 2026 è già segnata
+  d.chiuse = Array.isArray(d.chiuse) ? d.chiuse.filter(x => /^\d{4}-\d\d-\d\d$/.test(x)) : ['2026-12-21'];
   d.promViste = Array.isArray(d.promViste) ? d.promViste : []; // chiavi dei promemoria già visti nella campanella (per il «!»)
   return d;
+}
+function programmiValidi(p) {
+  const ok = (Array.isArray(p) ? p : []).filter(x => x && SCHEDA.programmi[x.n] && Number.isFinite(x.da)).sort((a, b) => a.da - b.da);
+  return ok.length ? ok : [{ da: 0, n: 3 }];
 }
 function salva() {
   try { localStorage.setItem(CHIAVE, JSON.stringify(dati)); }
@@ -84,7 +92,18 @@ function spec(id, g) {
   const m = dati.modifiche[id];
   return gs || m ? Object.assign({}, base, gs ? { serie: gs } : {}, m || {}) : base;
 }
-const specS = id => spec(id, S() && S().giorno);
+/* Rientro: se le gambe sono ferme da settimane, la prima volta si fanno 2 serie per esercizio (vedi giorni.L.rientro) */
+function rientro(g) {
+  const r = SCHEDA.giorni[g] && SCHEDA.giorni[g].rientro;
+  if (!r) return 0;
+  const fam = g[0], ultimo = Math.max(0, ...dati.storico.filter(x => x.giorno && x.giorno[0] === fam && serieFatte(x) >= 6).map(x => x.inizio));
+  return Date.now() - ultimo >= r.giorni * 86400000 ? r.serie : 0;
+}
+const serieFatte = r => Object.values(r.esercizi).reduce((a, e) => a + e.serie.length, 0);
+function limita(s, max) { return max && s.serie > max ? Object.assign({}, s, { serie: max }) : s; }
+const specS = id => { const se = S(), s = spec(id, se && se.giorno); return se && s ? limita(s, se.maxSerie) : s; };
+/* la scheda di oggi per un giorno non ancora iniziato */
+const specG = (id, g) => limita(spec(id, g), rientro(g));
 /* Le parti di un superset come esercizi veri (push down, curl…); i superset vecchi avevano parti «finte» */
 function partiDi(s) {
   return s.parti.map(p => SCHEDA.esercizi[p.id] ? spec(p.id) : Object.assign({ tipo: 'kg', attrezzo: 'manubri', ripMin: p.rip, ripMax: p.rip, serie: s.serie, unita: 'kg per manubrio', molt: 2, legacy: true }, p));
@@ -519,11 +538,40 @@ function segmentoStats(attivo) {
 }
 
 /* ---------- HOME ---------- */
+const programma = () => dati.programmi[dati.programmi.length - 1].n;
+const rotazione = () => SCHEDA.programmi[programma()].rotazione;
 function prossimoGiorno() {
-  const rot = SCHEDA.rotazione;
-  const ultimo = dati.storico[0];
+  // un allenamento con meno di 6 serie non vale come giorno fatto: la volta dopo tocca ancora a lui
+  const rot = rotazione(), fatti = dati.storico.filter(r => /^[UL]/.test(r.giorno) && serieFatte(r) >= 6).sort((a, b) => b.inizio - a.inizio), ultimo = fatti[0];
   if (!ultimo) return rot[0];
-  return rot[(rot.indexOf(ultimo.giorno) + 1) % rot.length];
+  const lower = g => g[0] === 'L', i = rot.indexOf(ultimo.giorno);
+  if (rot.filter(lower).length === 1) {
+    // un solo Lower: tocca al giorno fatto meno di recente (un giorno saltato non si perde); L1 e L2 valgono come Lower
+    const quando = g => { const r = fatti.find(x => lower(g) ? lower(x.giorno) : x.giorno === g); return r ? r.inizio : 0; };
+    const dopo = rot.map((_, k) => rot[((i < 0 ? rot.findIndex(lower) : i) + 1 + k) % rot.length]);
+    return dopo.reduce((a, g) => quando(g) < quando(a) ? g : a);
+  }
+  if (i >= 0) return rot[(i + 1) % rot.length];
+  // l'ultimo è il Lower unico della scheda a 3 giorni: adesso l'Upper che non hai fatto prima
+  const up = fatti.find(r => !lower(r.giorno));
+  return up && up.giorno === 'U1' ? 'U2' : 'U1';
+}
+/* Cambio della scheda: conta la data, così le settimane passate restano giudicate con la scheda di allora */
+function cambiaProgramma(n) {
+  const ora = Date.now(), p = dati.programmi.filter(x => x.da === 0 || giornoMs(x.da) !== giornoMs(ora));
+  if (!p.length) p.push({ da: 0, n }); else if (p[p.length - 1].n !== n) p.push({ da: ora, n });
+  dati.programmi = p; delete dati.quartoRimandato;
+}
+const chiusaOra = () => GRADO.settChiusa(dati, inizioSettimana());
+/* Continuità presa: 6 delle ultime 8 settimane finite (con questa scheda, senza le chiusure) con 3+ allenamenti → si propone il quarto giorno */
+function propostaQuarto() {
+  if (programma() !== 3 || (dati.quartoRimandato && Date.now() - dati.quartoRimandato < 28 * 86400000)) return false;
+  const da = Math.max(msGiornoZero(), dati.programmi[dati.programmi.length - 1].da), buone = [];
+  for (let l = inizioSett(inizioSettimana() - 43200000); l >= inizioSett(da) && buone.length < 8; l = inizioSett(l - 43200000)) {
+    const fine = inizioSett(l + 8 * 86400000), gg = new Set(dati.storico.filter(r => r.inizio >= l && r.inizio < fine && serieFatte(r) >= 6).map(r => giornoMs(r.inizio)));
+    if (gg.size >= 3 || !GRADO.settChiusa(dati, l)) buone.push(gg.size >= 3);
+  }
+  return buone.filter(Boolean).length >= 6;
 }
 function vHome() {
   const g = prossimoGiorno(), G = SCHEDA.giorni[g];
@@ -540,13 +588,15 @@ function vHome() {
       <div class="tenue">iniziato alle ${new Date(s.inizio).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}</div></div></div>
       <button class="btn primario enorme" style="margin-top:16px" data-a="riprendi">▶ Riprendi</button></div>`;
   } else {
-    h += `<div class="carta eroe"><div class="etichetta">Oggi tocca a</div>
+    if (propostaQuarto()) h += `<div class="carta bordo-blu"><b>Hai preso continuità</b><div class="tenue piccolo" style="margin-top:4px">6 delle ultime 8 settimane con 3 allenamenti. Vuoi rimettere il secondo Lower e passare a 4 giorni?</div>
+      <div class="riga" style="margin-top:10px"><button class="btn primario stretto" style="margin-top:0" data-a="programma" data-n="4">Passa a 4 giorni</button><button class="btn stretto" style="margin-top:0" data-a="quarto-no">Resto a 3</button></div></div>`;
+    h += `<div class="carta eroe"><div class="etichetta">${chiusaOra() ? 'Alla riapertura tocca a' : 'Oggi tocca a'}</div>
       <div class="riga" style="margin-top:8px">${badge(g, 'grande')}
       <div class="cresci"><div class="titolo">${esc(G.nome)}</div><div class="tenue">${esc(sottoGiorno(g))}</div><div class="tenue piccolo">${G.esercizi.length} esercizi · circa ${minutiGiorno(g)} min</div></div></div>
       <button class="btn primario enorme" style="margin-top:16px" data-a="anteprima" data-g="${g}">Inizia ${esc(G.nome)}</button></div>`;
   }
   h += `<div class="stat-riga">
-    <div class="stat"><b class="num">${sett}<small class="tenue">/4</small></b><small>questa settimana<br>(obiettivo 3–4)</small></div>
+    <div class="stat"><b class="num">${sett}<small class="tenue">/${GRADO.obiettivoSett(dati, inizioSettimana())}</small></b><small>${chiusaOra() ? 'settimana di chiusura' : 'questa settimana'}</small></div>
     <div class="stat"><b class="num">${dati.storico.filter(r => r.inizio >= msGiornoZero()).length}</b><small>allenamenti<br>dal giorno zero</small></div>
     <div class="stat"><b>${ultimo ? giorniFa(ultimo.inizio) : '–'}</b><small>ultimo<br>allenamento</small></div></div>`;
   const nS = daSvelare().length, nT = Object.keys(dati.traguardi).length - nS;
@@ -555,7 +605,7 @@ function vHome() {
   // note del coach ed export della settimana: ora stanno nella campanella in alto
   if (primeSettimane()) h += `<div class="banner">🔰 <b>Prime 2 settimane:</b> chiudi ogni serie con 2–3 ripetizioni ancora in canna.</div>`;
   h += `<h3 class="etichetta sezione">Oppure scegli il giorno</h3><div class="giorni-lista">`;
-  for (const k of SCHEDA.rotazione) {
+  for (const k of rotazione()) {
     const ul = dati.storico.find(r => r.giorno === k);
     h += `<button class="carta riga tocca" data-a="anteprima" data-g="${k}">${badge(k)}
       <span class="cresci"><b>${esc(SCHEDA.giorni[k].nome)}</b> <span class="tenue piccolo">· ${esc(sottoGiorno(k))}</span><br><span class="tenue piccolo">${ul ? 'ultima volta ' + giorniFa(ul.inizio) : 'mai fatto'}</span></span><span class="freccia">›</span></button>`;
@@ -692,25 +742,42 @@ function ultimaBreve(id) {
   if (s.tipo === 'kg' && se.every(x => x.kg === se[0].kg)) return `${fk(se[0].kg)} kg × ${se.map(x => x.rip).join(' · ')}`;
   return serieTxt(se, s);
 }
+const secSerie = s => (s.tipo === 'superset' ? 90 : 45) + (s.recupero || 60);
+/* Quanto ci metti davvero rispetto alla stima (serie + recuperi + 15'): mediana degli ultimi 8 allenamenti dal giorno zero.
+   Fuori quelli con poche serie e quelli lasciati aperti (più di 2,2 volte la stima) */
+function ritmoVero() {
+  const q = [];
+  for (const r of dati.storico) {
+    if (q.length >= 8 || r.inizio < msGiornoZero()) break;
+    if (serieFatte(r) < 10) continue;
+    const sec = Object.entries(r.esercizi).reduce((a, [id, e]) => { const s = spec(id); return a + (s ? e.serie.length * secSerie(s) : 0); }, 900);
+    const k = (r.fine - r.inizio) / 1000 / sec;
+    if (k >= 0.5 && k <= 2.2) q.push(k);
+  }
+  if (!q.length) return null;
+  q.sort((a, b) => a - b);
+  return (q[(q.length - 1) >> 1] + q[q.length >> 1]) / 2;
+}
 function minutiGiorno(g) {
-  const sec = SCHEDA.giorni[g].esercizi.reduce((a, id) => { const s = spec(id, g); return a + s.serie * ((s.tipo === 'superset' ? 90 : 45) + s.recupero); }, 0);
-  return Math.round((sec / 60 + 15) / 5) * 5;
+  const sec = SCHEDA.giorni[g].esercizi.reduce((a, id) => { const s = specG(id, g); return a + s.serie * secSerie(s); }, 900);
+  return Math.round(sec * (ritmoVero() || 1) / 300) * 5;
 }
 function vAnteprima(g) {
   const G = SCHEDA.giorni[g];
-  const serieTot = G.esercizi.reduce((a, id) => a + spec(id, g).serie, 0);
+  const serieTot = G.esercizi.reduce((a, id) => a + specG(id, g).serie, 0);
   const gruppi = [...new Set(G.esercizi.map(id => (SCHEDA.dettagli[id] || {}).gruppo).filter(Boolean))];
   const ul = dati.storico.find(r => r.giorno === g);
   let h = `<div class="testata"><button class="indietro" data-a="nav" data-v="home">‹</button><h1>${esc(nomeGiorno(g))}</h1></div>
     <div class="ant-hero">${badge(g, 'grande')}<div class="cresci">
       <div class="titolo">${esc(sottoGiorno(g))}</div>
-      <div class="tenue piccolo">${G.esercizi.length} esercizi · ${serieTot} serie · circa ${minutiGiorno(g)} min</div>
+      <div class="tenue piccolo">${G.esercizi.length} esercizi · ${serieTot} serie · circa ${minutiGiorno(g)} min${ritmoVero() ? ' al tuo ritmo' : ''}</div>
       <div class="tenue piccolo">${ul ? 'ultima volta ' + giorniFa(ul.inizio) : 'prima volta'}</div></div></div>
     <div class="chip-riga ant-gruppi">${gruppi.map(x => `<span class="chip">${esc(x)}</span>`).join('')}</div>
+    ${rientro(g) ? `<div class="banner">🔰 <b>Rientro:</b> le gambe sono ferme da un po', oggi ${rientro(g)} serie per esercizio. Dalla prossima volta tutte.</div>` : ''}
     <div class="spiega">🪜 <b>Doppia progressione:</b> stesso peso finché non fai il massimo in tutte le serie, poi sali. Se il salto è grande (cavi, manubri) si sale a scalini: 1 serie al peso nuovo, poi 2, poi tutte.</div>
     <div class="ant-es risc"><div class="ant-foto">🔥</div><div class="cresci"><b>Riscaldamento</b><div class="tenue piccolo">8–10' cardio + 5' mobilità</div></div></div>`;
   G.esercizi.forEach((id, i) => {
-    const s = spec(id, g), sg = suggerisci(id), det = SCHEDA.dettagli[id] || {};
+    const s = specG(id, g), sg = suggerisci(id), det = SCHEDA.dettagli[id] || {};
     const foto = det.anim && det.anim.length ? ANIM.foto(det.anim[0]) : '';
     const coach = dati.modifiche[id] ? ' <small>🧑‍🏫</small>' : '';
     const serieRip = s.tipo === 'circuito' ? `${s.serie}–${s.serieMax} giri` : s.tipo === 'superset' ? `${s.serie} giri × ${ripTxt(Object.assign({}, partiDi(s)[0], { ripNota: '' }))}` : `${s.serie} × ${s.ripMin === s.ripMax ? s.ripMin : s.ripMin + '–' + s.ripMax}`;
@@ -734,9 +801,10 @@ function vAnteprima(g) {
 
 /* ---------- ALLENAMENTO ---------- */
 function nuovaSessione(g) {
-  const es = {};
+  const es = {}, maxSerie = rientro(g);
   for (const id of SCHEDA.giorni[g].esercizi) es[id] = { serie: [], stato: 'da fare', alt: null, dolore: false, input: null, parte: 0, extra: 0 };
   dati.sessione = { giorno: g, inizio: Date.now(), fase: 'riscaldamento', idx: 0, ordine: [...SCHEDA.giorni[g].esercizi], es, riposo: null, risc: { fine: null, spunte: [] }, timer: null };
+  if (maxSerie) dati.sessione.maxSerie = maxSerie;
   salva();
 }
 function idAttuale() { const s = S(); return s.ordine[s.idx]; }
@@ -1130,7 +1198,7 @@ function vDettaglio(id) {
 /* ---------- GUIDA ESERCIZI ---------- */
 function vGuida() {
   let h = `<div class="testata"><h1>Esercizi</h1></div><div class="tenue piccolo">Come si fanno, i tuoi progressi e i record.</div>`;
-  for (const g of SCHEDA.rotazione) {
+  for (const g of rotazione()) {
     h += `<h3 class="etichetta sezione">${esc(nomeGiorno(g))} · ${esc(sottoGiorno(g))}</h3><div class="carta" style="padding:4px 16px"><ul class="es-lista">`;
     for (const id of SCHEDA.giorni[g].esercizi) {
       const s = spec(id, g), st = s.tipo === 'superset' ? storiaDi(s.parti[0].id) : storiaDi(id);
@@ -1204,6 +1272,16 @@ function vGuidaEs(id) {
 }
 
 /* ---------- IMPOSTAZIONI ---------- */
+function cartaProgramma() {
+  const n = programma(), l0 = inizioSettimana(), prima = inizioSett(l0 - 43200000), dopo = inizioSett(l0 + 8 * 86400000);
+  const gg = t => new Date(t).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+  const riga = (l, nome) => `<div class="campo"><span>${nome}<br><span class="tenue piccolo">${gg(l)} – ${gg(inizioSett(l + 8 * 86400000) - 43200000)}</span></span><button class="interruttore ${GRADO.settChiusa(dati, l) ? 'on' : ''}" data-a="chiusa" data-l="${isoGiorno(l)}" aria-label="Palestra chiusa: ${nome.toLowerCase()}"></button></div>`;
+  return `<div class="carta"><h2>Giorni a settimana</h2>
+      <div class="segmento">${Object.entries(SCHEDA.programmi).map(([k, p]) => `<button data-a="programma" data-n="${k}" class="${+k === n ? 'attivo' : ''}">${p.nome}</button>`).join('')}</div>
+      <div class="tenue piccolo">${rotazione().map(g => esc(SCHEDA.giorni[g].nome)).join(' → ')}. Pesi, record e livelli restano gli stessi quando cambi.</div>
+      <h3>Palestra chiusa</h3><div class="tenue piccolo">La settimana non conta contro Costanza e settimane di fila.</div>
+      ${prima >= inizioSett(msGiornoZero()) ? riga(prima, 'Settimana scorsa') : ''}${riga(l0, 'Questa settimana')}${riga(dopo, 'Settimana prossima')}</div>`;
+}
 function vImpostazioni() {
   const i = imp();
   const sw = (k, t, d) => `<div class="campo"><span>${t}${d ? `<br><span class="tenue piccolo">${d}</span>` : ''}</span><button class="interruttore ${i[k] ? 'on' : ''}" data-a="interruttore" data-k="${k}"></button></div>`;
@@ -1216,6 +1294,7 @@ function vImpostazioni() {
       <div class="campo"><span>Giorno zero<br><span class="tenue piccolo">la ripartenza: da qui contano i traguardi del tempo</span></span><input type="date" id="giorno-zero" value="${esc(i.giornoZero || '')}" data-a-change="giorno-zero"></div>
       <div class="campo"><span>Peso (ultima pesata)</span><b>${pr.peso ? fk(pr.peso) + ' kg' : '–'}</b></div>
       <button class="btn primario" style="margin-top:10px" data-a="misure">⚖️ Inserisci peso e misure</button></div>
+    ${cartaProgramma()}
     <div class="carta"><h2>Suoni durante il recupero</h2>
       ${sw('suono', 'Bip', 'a 3-2-1 secondi dalla fine e allo scadere')}
       ${sw('vibrazione', 'Vibrazione', 'allo scadere del recupero')}
@@ -1523,6 +1602,17 @@ const AZ = {
   'guida-es'(d) { vai('guidaEs', { id: d.id }); },
   interruttore(d) { imp()[d.k] = !imp()[d.k]; salva(); render(); },
   'prova-suono'() { sblocca(); bip(880, .1); setTimeout(() => bip(880, .1), 1000); setTimeout(() => bip(880, .1), 2000); setTimeout(() => { bip(1175, .5, .35); vibra([400, 120, 400]); parla('Via! Serie 2'); }, 3000); },
+  programma(d) {
+    const n = +d.n; if (!SCHEDA.programmi[n] || n === programma()) return;
+    cambiaProgramma(n); salva(); render(); aggiornaTraguardi(true);
+    const ob = GRADO.obiettivoSett(dati, inizioSettimana());
+    avviso(ob !== n ? `Scheda a ${n} giorni. L'obiettivo di ${n} parte da lunedì.` : `Scheda a ${n} giorni ✓`);
+  },
+  'quarto-no'() { dati.quartoRimandato = Date.now(); salva(); render(); },
+  chiusa(d) {
+    dati.chiuse = dati.chiuse.includes(d.l) ? dati.chiuse.filter(x => x !== d.l) : [...dati.chiuse, d.l].sort();
+    salva(); render(); aggiornaTraguardi(true);
+  },
   esporta() { esporta(); },
   importa() { $('#file-importa').click(); },
   'cancella-tutto'() {
@@ -1659,7 +1749,7 @@ async function esporta() {
   const ora = Date.now();
   const contenuto = JSON.stringify({ app: 'coach-palestra', tipo: 'backup', versione: 3, versioneApp: VERSIONE_APP, esportato: new Date().toISOString(), profilo: dati.profilo, pesate: dati.pesate, misure: dati.misure,
     scheda: SCHEDA.nome, storico: dati.storico, impostazioni: dati.impostazioni, modifiche: dati.modifiche, override: dati.override, traguardi: dati.traguardi, esportazioni: dati.esportazioni.concat(ora),
-    fotoFatte: dati.fotoFatte, analisiRicevute: dati.analisi.map(a => a.id), sessioneInCorso: dati.sessione }, null, 1);
+    programmi: dati.programmi, chiuse: dati.chiuse, fotoFatte: dati.fotoFatte, analisiRicevute: dati.analisi.map(a => a.id), sessioneInCorso: dati.sessione }, null, 1);
   const fatto = () => { dati.ultimoExport = ora; if (!dati.esportazioni.includes(ora)) dati.esportazioni.push(ora); salva(); if (vista.nome === 'home' || vista.nome === 'impostazioni') render(); aggiornaCampanella(); aggiornaTraguardi(true); };
   const nome = `palestra_${oggi}`;
   const tenta = async (file) => { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Backup palestra' }); return true; } return false; };
@@ -1686,6 +1776,8 @@ async function importa(file) {
     if (d.override) dati.override = d.override;
     if (Array.isArray(d.misure)) dati.misure = d.misure;
     if (Array.isArray(d.esportazioni)) dati.esportazioni = [...new Set([...dati.esportazioni, ...d.esportazioni])].sort((a, b) => a - b);
+    if (d.programmi) dati.programmi = programmiValidi(d.programmi);
+    if (Array.isArray(d.chiuse)) dati.chiuse = d.chiuse.filter(x => /^\d{4}-\d\d-\d\d$/.test(x));
     if (d.fotoFatte) Object.assign(dati.fotoFatte, d.fotoFatte);
     // traguardi: si tiene la data più vecchia; poi si ricalcolano sullo storico importato
     for (const [id, t] of Object.entries(d.traguardi || {})) if (!dati.traguardi[id] || t < dati.traguardi[id]) dati.traguardi[id] = t;

@@ -3,8 +3,9 @@
    dice la DATA in cui è stato raggiunto la prima volta, oppure quanto manca.
    Una volta salvato in dati.traguardi un traguardo non si perde più (lo fa app.js).
    Regole di sicurezza (da traguardi_bozza.md): niente massimali (serie da 5+ ripetizioni), niente premi con il dolore,
-   massimo 1 allenamento valido al giorno e mai più di 4 a settimana richiesti, niente diete estreme
+   massimo 1 allenamento valido al giorno e mai più di 3 a settimana richiesti, niente diete estreme
    (misure «in attesa» se il peso scende più dell'1% a settimana o BMI sotto 20), i traguardi del tempo chiedono di essere attivi.
+   Valgono con la scheda a 3 e a 4 giorni (24/12): «un Lower» = L, L1 o L2. Le settimane con la palestra chiusa non rompono le serie.
    La categoria «Gradi raggiunti» arriverà con le statistiche. Usa funzioni di app.js (spec, partiDi, misureUnite…) solo al momento del calcolo. */
 'use strict';
 
@@ -50,7 +51,7 @@ const TRAGUARDI = (() => {
     const vol = voci.map(vs => vs.reduce((a, v) => a + (v.tipo === 'kg' ? v.serie.reduce((b, x) => b + (x.kg || 0) * (x.rip || 0) * v.molt, 0) : 0), 0));
     // settimane da quella del primo allenamento a questa
     const sett = [];
-    if (av.length) for (let s0 = inizioSett(av[0].inizio); s0 <= inizioSett(ora); s0 = inizioSett(s0 + SETT + 3 * 3600000)) sett.push({ s0, av: av.filter(r => r.inizio >= s0 && r.inizio < inizioSett(s0 + SETT + 3 * 3600000)) });
+    if (av.length) for (let s0 = inizioSett(av[0].inizio); s0 <= inizioSett(ora); s0 = inizioSett(s0 + SETT + 3 * 3600000)) sett.push({ s0, chiusa: GRADO.settChiusa(d0, s0), av: av.filter(r => r.inizio >= s0 && r.inizio < inizioSett(s0 + SETT + 3 * 3600000)) });
     const L_ELASTICO = (d.impostazioni.elastici || IMP_DEFAULT.elastici).length - 1;
     return { d, ora, av, voci, vol, sett, pc, pesate, zero: msGiornoZero(), L: L_ELASTICO, mu: misureUnite(d.misure || []), alt: d.profilo.altezza };
   }
@@ -73,7 +74,7 @@ const TRAGUARDI = (() => {
     c.sett.forEach((w, i) => {
       const ultima = i === c.sett.length - 1;
       if (w.av.length >= n) { run++; if (run >= quante && !data) data = w.av[n - 1].inizio; }
-      else if (!ultima) run = 0;                                  // la settimana in corso non rompe la serie
+      else if (!ultima && !w.chiusa) run = 0;                     // la settimana in corso e quelle di chiusura non rompono la serie
       best = Math.max(best, run);
     });
     return R(data, run, quante, ' sett.');
@@ -96,9 +97,11 @@ const TRAGUARDI = (() => {
   /* ======================= 1. COSTANZA ======================= */
   T('costanza', 'sett_doppietta', '🌱', 'Doppietta', 'Prima settimana con 2 allenamenti', 'comune', c => conta(settCon(c, 2), 1));
   T('costanza', 'sett_tripletta', '☘️', 'Tripletta', 'Prima settimana con 3 allenamenti', 'comune', c => conta(settCon(c, 3), 1));
-  T('costanza', 'sett_poker', '🍀', 'Poker', 'Una settimana con tutti e 4 i giorni: Upper 1, Lower 1, Upper 2, Lower 2', 'noncomune', c => {
-    for (const w of c.sett) { const fatti = new Set(); for (const r of w.av) { fatti.add(r.giorno); if (['U1', 'L1', 'U2', 'L2'].every(g => fatti.has(g))) return R(r.inizio, 4, 4); } }
-    const ult = c.sett[c.sett.length - 1]; return R(null, ult ? new Set(ult.av.map(r => r.giorno).filter(g => /^[UL]/.test(g))).size : 0, 4);
+  // un giro della scheda = Upper 1, Upper 2 e un Lower (L, L1 o L2): vale sia con 3 sia con 4 giorni
+  const GIRO = ['U1', 'L', 'U2'], tipoG = g => /^L\d?$/.test(g) ? 'L' : g === 'U1' || g === 'U2' ? g : null;
+  T('costanza', 'sett_poker', '🍀', 'Settimana completa', 'Upper 1, Lower e Upper 2 nella stessa settimana', 'noncomune', c => {
+    for (const w of c.sett) { const fatti = new Set(); for (const r of w.av) { fatti.add(tipoG(r.giorno)); if (GIRO.every(g => fatti.has(g))) return R(r.inizio, 3, 3); } }
+    const ult = c.sett[c.sett.length - 1]; return R(null, ult ? new Set(ult.av.map(r => tipoG(r.giorno)).filter(Boolean)).size : 0, 3);
   });
   [[2, '🔥', 'Si scalda', 'comune'], [3, '🔥', 'Fiammella', 'comune'], [4, '🔥', 'Un mese senza mollare', 'noncomune'], [6, '🔥', 'Brace', 'noncomune'], [8, '🔥🔥', 'Due mesi di ferro', 'raro'],
     [12, '🔥🔥', 'Trimestre d\'acciaio', 'raro'], [16, '🔥🔥', 'Fuoco vivo', 'raro'], [26, '🔥🔥🔥', 'Mezzo anno', 'epico'], [39, '🔥🔥🔥', 'Inarrestabile', 'epico'], [52, '🌋', 'Un anno senza mollare', 'leggendario']]
@@ -117,7 +120,11 @@ const TRAGUARDI = (() => {
     for (let k = ks[0]; ks.length && k <= ks[ks.length - 1]; k++) { const v = m.get(k) || []; if (v.length >= 12) { run++; if (run >= 3 && !data) data = v[11]; } else run = 0; }
     return R(data, run, 3, ' mesi');
   });
-  const costanza = (c, t) => c.av.filter(r => r.inizio > t - 56 * DAY && r.inizio <= t).length / 24;
+  // le settimane di chiusura non si aspettano allenamenti (ma ne servono sempre almeno 15 fatti)
+  const costanza = (c, t) => {
+    const chiuse = c.sett.filter(w => w.chiusa && w.av.length < 3 && w.s0 > t - 56 * DAY && w.s0 <= t).length;
+    return c.av.filter(r => r.inizio > t - 56 * DAY && r.inizio <= t).length / Math.max(15, 24 - 3 * chiuse);
+  };
   [[75, '📈', 'Affidabile', 'Costanza al 75% sulle ultime 8 settimane (18 allenamenti su 24)', 'noncomune'], [85, '📈', 'Costanza da A', 'Costanza all\'85% sulle ultime 8 settimane', 'raro'], [95, '📈', 'Costanza da S', 'Costanza al 95% sulle ultime 8 settimane', 'epico']]
     .forEach(([p, ic, nome, desc, r]) => T('costanza', 'costanza_' + p, ic, nome, desc, r, c => {
       const r0 = c.av.find(x => costanza(c, x.inizio) >= p / 100);
@@ -133,20 +140,21 @@ const TRAGUARDI = (() => {
   function giri(c) {
     const out = []; let finestra = [];
     for (const r of c.av) {
-      if (!/^[UL][12]$/.test(r.giorno)) continue;
+      if (!tipoG(r.giorno)) continue;
       finestra = finestra.filter(x => r.inizio - x.inizio <= 10 * DAY); finestra.push(r);
-      if (['U1', 'L1', 'U2', 'L2'].every(g => finestra.some(x => x.giorno === g))) { out.push(r.inizio); finestra = []; }
+      if (GIRO.every(g => finestra.some(x => tipoG(x.giorno) === g))) { out.push(r.inizio); finestra = []; }
     }
     return out;
   }
-  T('costanza', 'giro_completo', '🔄', 'Giro completo', 'Upper 1, Lower 1, Upper 2 e Lower 2 in 10 giorni', 'comune', c => conta(giri(c), 1));
+  T('costanza', 'giro_completo', '🔄', 'Giro completo', 'Upper 1, Lower e Upper 2 in 10 giorni', 'comune', c => conta(giri(c), 1));
   T('costanza', 'giri_10', '🔄', 'Dieci giri', '10 giri completi della scheda', 'raro', c => conta(giri(c), 10, ' giri'));
-  T('costanza', 'gambe_non_saltate', '🦵', 'Le gambe non si saltano', '16 allenamenti di fila senza mai due Upper uno dopo l\'altro', 'noncomune', c => {
-    let run = 0, prima = null, data = null;
+  T('costanza', 'gambe_non_saltate', '🦵', 'Le gambe non si saltano', '16 allenamenti di fila senza mai tre Upper uno dopo l\'altro', 'noncomune', c => {
+    let run = 0, upper = 0, data = null;
     for (const r of c.av) {
       const up = /^U/.test(r.giorno), low = /^L/.test(r.giorno);
-      if (!up && !low) run = 0; else if (up && prima === 'U') run = 1; else run++;
-      prima = up ? 'U' : low ? 'L' : null;
+      upper = up ? upper + 1 : 0;
+      if (!up && !low) run = 0; else if (upper >= 3) run = 2; else run++;   // tre Upper: si riparte dagli ultimi due
+      if (upper >= 3) upper = 2;
       if (run >= 16 && !data) data = r.inizio;
     }
     return R(data, run, 16);
@@ -180,9 +188,9 @@ const TRAGUARDI = (() => {
     [25, '🏅', 'Venticinque', 'noncomune'], [30, '🏅', 'Trenta', 'noncomune'], [40, '🏅', 'Quaranta', 'noncomune'], [50, '🎖️', 'Mezzo centinaio', 'raro'], [75, '🎖️', 'Settantacinque', 'raro'],
     [100, '🏆', 'Cento', 'raro'], [150, '🏆', 'Centocinquanta', 'epico'], [200, '🏆', 'Duecento', 'epico'], [250, '🏆', 'Duecentocinquanta', 'epico'], [300, '💎', 'Trecento', 'leggendario'], [400, '💎', 'Quattrocento', 'leggendario']]
     .forEach(([n, ic, nome, r]) => T('totali', 'all_' + n, ic, nome, `${n} allenamenti`, r, c => conta(c.av.map(x => x.inizio), n)));
-  [[10, 'raro'], [25, 'epico']].forEach(([n, r]) => T('totali', 'giorni_' + n, '🧩', 'Ognuno ' + n + ' volte', `Upper 1, Lower 1, Upper 2 e Lower 2 fatti ${n} volte ciascuno`, r, c => {
-    const k = { U1: 0, L1: 0, U2: 0, L2: 0 }; let data = null;
-    for (const x of c.av) if (x.giorno in k) { k[x.giorno]++; if (!data && Object.values(k).every(v => v >= n)) data = x.inizio; }
+  [[10, 'raro'], [25, 'epico']].forEach(([n, r]) => T('totali', 'giorni_' + n, '🧩', 'Ognuno ' + n + ' volte', `Upper 1, Lower e Upper 2 fatti ${n} volte ciascuno`, r, c => {
+    const k = { U1: 0, L: 0, U2: 0 }; let data = null;
+    for (const x of c.av) if (tipoG(x.giorno)) { k[tipoG(x.giorno)]++; if (!data && Object.values(k).every(v => v >= n)) data = x.inizio; }
     return R(data, Math.min(...Object.values(k)), n);
   }));
 
@@ -219,8 +227,8 @@ const TRAGUARDI = (() => {
     ['alzate', 'alzate', 'Spalle larghe', [[5, '🥉', 'comune'], [7, '🥈', 'noncomune'], [9, '🥇', 'epico']], 12, '12 alzate laterali pulite con i manubri da'],
     ['affondi', 'affondi', 'Affondi', [[10, '🥉', 'comune'], [12.5, '🥈', 'noncomune', 14], [17.5, '🥇', 'raro', 18]], 8, '8 affondi per gamba con i manubri da']
   ].forEach(([pre, es, nome, livelli, rip, desc]) => livelli.forEach(([kg, ic, r, vecchio]) => forzaKg('forza', pre + '_' + (vecchio || kg), ic, nome + ' ' + fmt(kg), `${desc} ${fmt(kg)} kg`, r, [es], kg, rip)));
-  T('forza', 'fondamentali', '🔱', 'Tris dei fondamentali', 'Squat col tuo peso, trap bar 1,1 e panca con i 17,5', 'raro', (c, res) => {
-    const ds = ['squat_pc', 'trap_1_1', 'panca_18'].map(id => res[id] && res[id].data);
+  T('forza', 'fondamentali', '🔱', 'Tris dei fondamentali', 'Squat col tuo peso, rumeni a 0,85 e panca con i 17,5', 'raro', (c, res) => {
+    const ds = ['squat_pc', 'rumeni_0_85', 'panca_18'].map(id => res[id] && res[id].data);
     return R(ds.every(Boolean) ? Math.max(...ds) : null, ds.filter(Boolean).length, 3);
   });
   // sbarra EZ: peso totale (sbarra 9 kg + dischi), pesi montabili
@@ -339,13 +347,13 @@ const TRAGUARDI = (() => {
   T('record', 'pr_tris', '🎯', 'Tris di record', 'Almeno un record in 3 allenamenti di fila', 'noncomune', c => { let run = 0, data = null; for (const [t, n] of records(c).perAv) { run = n ? run + 1 : 0; if (run >= 3 && !data) data = t; } return R(data, run, 3); });
   T('record', 'pr_collezionista', '🗂️', 'Collezionista', 'Almeno un record in ogni esercizio con pesi o elastico', 'raro', c => {
     const ids = new Set();
-    for (const g of SCHEDA.rotazione) for (const id of SCHEDA.giorni[g].esercizi) { const s = spec(id); if (s.tipo === 'superset') s.parti.forEach(p => ids.add(p.id)); else if (s.tipo === 'kg' || s.tipo === 'elastico') ids.add(id); }   // al TRX niente pesi: se parti da 3×12 non ci sarebbe un record
+    for (const g of rotazione()) for (const id of SCHEDA.giorni[g].esercizi) { const s = spec(id); if (s.tipo === 'superset') s.parti.forEach(p => ids.add(p.id)); else if (s.tipo === 'kg' || s.tipo === 'elastico') ids.add(id); }   // al TRX niente pesi: se parti da 3×12 non ci sarebbe un record
     const p = records(c).primi, ds = [...ids].map(id => p[id]);
     return R(ds.every(Boolean) ? Math.max(...ds) : null, ds.filter(Boolean).length, ids.size, ' esercizi');
   });
   T('record', 'pr_mese', '📆', 'Mese da record', 'Almeno un record ogni settimana per 4 settimane di fila', 'noncomune', c => {
     const pa = records(c).perAv; let run = 0, data = null;
-    for (const w of c.sett) { const n = pa.filter(([t, k]) => k && t >= w.s0 && t < w.s0 + SETT).length; if (n) { run++; if (run >= 4 && !data) data = pa.find(([t, k]) => k && t >= w.s0)[0]; } else run = 0; }
+    for (const w of c.sett) { const n = pa.filter(([t, k]) => k && t >= w.s0 && t < w.s0 + SETT).length; if (n) { run++; if (run >= 4 && !data) data = pa.find(([t, k]) => k && t >= w.s0)[0]; } else if (!w.chiusa && w !== c.sett[c.sett.length - 1]) run = 0; }
     return R(data, run, 4, ' sett.');
   });
   T('record', 'pr_muro', '🧨', 'Muro sfondato', 'Record di peso in un esercizio fermo da almeno 4 volte e 4 settimane', 'raro', c => R(records(c).muri[0], 0, 0));
@@ -484,7 +492,7 @@ const TRAGUARDI = (() => {
     for (const w of c.sett) {
       const gg = w.av.map(r => giornoMs(r.inizio));
       const tre = gg.some(g => gg.includes(g + DAY) && (gg.includes(g + 2 * DAY) || gg.includes(g + 2 * DAY + 3600000) || gg.includes(g + 2 * DAY - 3600000)));
-      if (w.av.length >= 3 && !tre) { run++; if (run >= 4 && !data) data = w.av[w.av.length - 1].inizio; } else run = 0;
+      if (w.av.length >= 3 && !tre) { run++; if (run >= 4 && !data) data = w.av[w.av.length - 1].inizio; } else if (tre || !(w.chiusa || w === c.sett[c.sett.length - 1])) run = 0;
     }
     return R(data, run, 4, ' sett.');
   });
@@ -537,9 +545,11 @@ const TRAGUARDI = (() => {
   T('segreti', 'cecchino', '🎯', 'Cecchino', 'Tutte le serie di un allenamento (almeno 15) segnate «giusta»: 2 in canna, né troppo né poco', 'raro', c => primo(c, r => {
     const s = Object.values(r.esercizi).flatMap(e => e.serie.filter(x => !x.giro)); return s.length >= 15 && s.every(x => x.sens === 'giusto');
   }), true);
-  T('segreti', 'sequenza_perfetta', '🧩', 'Sequenza perfetta', 'Upper 1 → Lower 1 → Upper 2 → Lower 2 in quest\'ordine, nella stessa settimana', 'raro', c => {
-    const ord = ['U1', 'L1', 'U2', 'L2'];
-    for (const w of c.sett) for (let i = 0; i + 3 < w.av.length; i++) if (ord.every((g, j) => w.av[i + j].giorno === g)) return R(w.av[i + 3].inizio, 0, 0);
+  T('segreti', 'sequenza_perfetta', '🧩', 'Sequenza perfetta', 'Upper 1, Lower e Upper 2 nella stessa settimana, sempre con almeno un giorno di riposo in mezzo', 'noncomune', c => {
+    for (const w of c.sett) for (let i = 0; i + 2 < w.av.length; i++) {
+      const tre = w.av.slice(i, i + 3), gg = tre.map(r => giornoMs(r.inizio));
+      if (new Set(tre.map(r => tipoG(r.giorno))).size === 3 && tre.every(r => tipoG(r.giorno)) && gg[1] - gg[0] > 1.5 * DAY && gg[2] - gg[1] > 1.5 * DAY) return R(tre[2].inizio, 0, 0);
+    }
     return R(null, 0, 0);
   }, true);
   T('segreti', 'fenice', '🐦‍🔥', 'Fenice', 'Dopo uno stop di almeno 4 settimane, 4 settimane di fila con almeno 2 allenamenti', 'epico', c => {
@@ -572,6 +582,10 @@ const TRAGUARDI = (() => {
   T('segreti', 'studente_modello', '🧑‍🏫', 'Studente modello', 'Hai letto 3 analisi del coach', 'noncomune', c => conta(c.d.analisi.filter(a => a.letta).map(a => a.ricevuta || Date.parse(a.data) || 0).filter(t => t > 0).sort((a, b) => a - b), 3), true);
   T('segreti', 'compleanno_coach', '🎂', 'Buon compleanno, Coach', 'Allenamento a un anno esatto dal giorno zero (± 3 giorni)', 'epico', c => primo(c, r => Math.abs(giornoMs(r.inizio) - giornoMs(c.zero + 365 * DAY)) <= 3 * DAY + 3600000), true);
 
+  /* traguardi di esercizi che nella scheda di adesso non ci sono (trap bar con 3 giorni): in pausa, fuori dal conteggio finché non tornano */
+  for (const t of L) if (/^trap_/.test(t.id)) t.richiede = 'trapbar';
+  const inPausa = t => !!t.richiede && !rotazione().some(g => SCHEDA.giorni[g].esercizi.includes(t.richiede));
+
   /* ---------- calcolo ---------- */
   function calcola(d) {
     const c = contesto(d), res = {};
@@ -579,6 +593,7 @@ const TRAGUARDI = (() => {
       let r;
       try { r = t.f(c, res); } catch (e) { console.warn('traguardo', t.id, e); r = R(null, 0, 0); }
       if (r.data && r.data > c.ora + 60000) r.data = null;     // mai nel futuro
+      if (!r.data && inPausa(t)) r = Object.assign(R(null, 0, 0), { attesa: 'torna con la scheda a 4 giorni' });
       res[t.id] = r;
     }
     return res;
@@ -592,7 +607,7 @@ const TRAGUARDI = (() => {
     const cand = L.filter(t => !t.nascosto && !d.traguardi[t.id] && !res[t.id].data && res[t.id].pct > 0 && res[t.id].pct < 1 && res[t.id].txt).sort((a, b) => res[b.id].pct - res[a.id].pct);
     return cand[0] ? Object.assign({ txt: res[cand[0].id].txt }, cand[0], { cur: res[cand[0].id].txt }) : null;
   }
-  return { L, CATEGORIE, RARITA, PUNTI, calcola, nuovi, vicino };
+  return { L, inPausa, CATEGORIE, RARITA, PUNTI, calcola, nuovi, vicino };
 })();
 
 /* ================= PAGINA PROGRESSI ================= */
@@ -600,12 +615,13 @@ function vProgressi() {
   // i traguardi ancora coperti (carte da scoprire in Home) qui non compaiono come sbloccati
   const res = TRAGUARDI.calcola(dati), coperti = new Set(dati.daSvelare || []);
   const sbl = Object.fromEntries(Object.entries(dati.traguardi).filter(([id]) => !coperti.has(id)));
-  const tot = TRAGUARDI.L.length, n = TRAGUARDI.L.filter(t => sbl[t.id]).length;
+  const attivi = TRAGUARDI.L.filter(t => sbl[t.id] || !TRAGUARDI.inPausa(t));
+  const tot = attivi.length, n = TRAGUARDI.L.filter(t => sbl[t.id]).length;
   const dataBreve = t => new Date(t).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' });
   let h = `<div class="testata"><h1>Progressi</h1></div>${pannelloGrado()}
     <div class="carta riassunto-trag"><div class="riga"><div class="cresci"><div class="etichetta">Traguardi</div><b class="num grande-num">${n}<small class="tenue"> / ${tot}</small></b></div>${medagliaTraguardo('leggendario', true, 52)}</div>
       <div class="barra-prog"><i style="width:${(100 * n / tot).toFixed(1)}%"></i></div>
-      <div class="chip-riga">${Object.entries(TRAGUARDI.RARITA).map(([k, v]) => `<span class="chip r-${k}">${v} ${TRAGUARDI.L.filter(t => t.rarita === k && sbl[t.id]).length}/${TRAGUARDI.L.filter(t => t.rarita === k).length}</span>`).join('')}</div></div>`;
+      <div class="chip-riga">${Object.entries(TRAGUARDI.RARITA).map(([k, v]) => `<span class="chip r-${k}">${v} ${TRAGUARDI.L.filter(t => t.rarita === k && sbl[t.id]).length}/${attivi.filter(t => t.rarita === k).length}</span>`).join('')}</div></div>`;
   const recenti = TRAGUARDI.L.filter(t => sbl[t.id]).sort((a, b) => sbl[b.id] - sbl[a.id]).slice(0, 3);
   const vicini = TRAGUARDI.L.filter(t => !t.nascosto && !sbl[t.id] && res[t.id].pct > 0 && res[t.id].txt).sort((a, b) => res[b.id].pct - res[a.id].pct).slice(0, 3);
   const riga = (t, apri) => {
@@ -619,9 +635,9 @@ function vProgressi() {
   h += `<h3 class="etichetta sezione">Tutti i traguardi</h3>`;
   for (const [cat, nome, ic] of TRAGUARDI.CATEGORIE) {
     const lista = TRAGUARDI.L.filter(t => t.cat === cat);
-    const k = lista.filter(t => sbl[t.id]).length;
+    const k = lista.filter(t => sbl[t.id]).length, quanti = lista.filter(t => attivi.includes(t)).length;
     const ord = lista.slice().sort((a, b) => (!!sbl[b.id] - !!sbl[a.id]) || (sbl[a.id] && sbl[b.id] ? sbl[a.id] - sbl[b.id] : (res[b.id].pct - res[a.id].pct)));
-    h += `<details class="carta categoria"><summary><span class="cresci"><b>${esc(nome)}</b><div class="barra-prog piccola"><i style="width:${(100 * k / lista.length).toFixed(0)}%"></i></div></span><span class="num tenue">${k}/${lista.length}</span></summary>${ord.map(t => riga(t)).join('')}</details>`;
+    h += `<details class="carta categoria"><summary><span class="cresci"><b>${esc(nome)}</b><div class="barra-prog piccola"><i style="width:${(100 * k / quanti).toFixed(0)}%"></i></div></span><span class="num tenue">${k}/${quanti}</span></summary>${ord.map(t => riga(t)).join('')}</details>`;
   }
   return h + `<div class="tenue piccolo" style="text-align:center;margin:14px 0">Un traguardo sbloccato resta tuo per sempre.</div>`;
 }

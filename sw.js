@@ -1,5 +1,5 @@
 /* Coach Palestra – service worker: tiene in memoria i file dell'app, così funziona senza internet. */
-const VERSIONE = 'cp-v13';
+const VERSIONE = 'cp-v14';
 const FILE = ['./', 'index.html', 'style.css', 'scheda.js', 'dettagli.js', 'anim.js', 'corpo.js', 'app.js', 'stats.js', 'traguardi.js', 'grado.js', 'gradoui.js', 'gradi.css', 'feste.js', 'feste.css', 'loghi.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

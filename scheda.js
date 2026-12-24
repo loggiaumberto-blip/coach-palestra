@@ -5,8 +5,12 @@
    I giorni possono cambiare il numero di serie di un esercizio: giorni.X.serie = { id: n } */
 
 const SCHEDA = {
-  nome: 'Upper / Lower ×2 (dal 21/12/2026)',
-  rotazione: ['U1', 'L1', 'U2', 'L2'],
+  nome: 'Upper / Lower (dal 21/12/2026)',
+  // quanti giorni a settimana (si sceglie in «Altro»): 3 = un solo Lower, per prendere continuità; 4 = Upper/Lower ×2
+  programmi: {
+    3: { nome: '3 giorni', rotazione: ['U1', 'L', 'U2'] },
+    4: { nome: '4 giorni', rotazione: ['U1', 'L1', 'U2', 'L2'] }
+  },
   regole: {
     primeSettimane: 14, // giorni con «2–3 ripetizioni in canna»
     progressione: 'Doppia progressione: ogni esercizio ha un intervallo (es. 8–12). Resta allo stesso peso e aggiungi ripetizioni; quando in TUTTE le serie arrivi al massimo dell\'intervallo, la volta dopo sali di peso e riparti dal basso. Se il peso dopo è molto più alto (cavi e macchine di 5 in 5, manubri di 2,5 in 2,5) l\'app ti chiede qualche ripetizione in più e poi sale a scalini: prima una serie al peso nuovo, poi due, poi tutte. Se mancano ripetizioni sotto il minimo, resti o scendi.',
@@ -38,6 +42,20 @@ const SCHEDA = {
       ],
       esercizi: ['squat', 'rumeni', 'legext', 'legcurl', 'polpacci', 'addomeL1'],
       serie: { legcurl: 2 }
+    },
+    /* Lower unico della scheda a 3 giorni (24/12): lungo come gli Upper. Trap bar in pausa: con squat e rumeni pesa troppo sulla schiena bassa */
+    L: {
+      nome: 'Lower', sotto: 'Squat, stacchi rumeni, affondi, macchine, addome',
+      mobilita: [
+        'Cyclette o tapis roulant in salita 8–10 minuti',
+        'Circonduzioni delle anche ×10 per lato',
+        'Caviglia al muro: ginocchio in avanti oltre la punta ×10 per lato',
+        'Ponte glutei ×10, tieni 1" in alto',
+        'Hip hinge con un bastone lungo la schiena ×10',
+        'Squat a corpo libero lento ×10'
+      ],
+      esercizi: ['squat', 'rumeni', 'affondi', 'legcurl', 'legext', 'polpacci', 'addomecavo', 'addomeplank'],
+      rientro: { giorni: 28, serie: 2 } // gambe ferme da 28+ giorni: la prima volta 2 serie per esercizio
     },
     U2: {
       nome: 'Upper 2', sotto: 'Panca 30°, chin-up, dips, spalle, braccia con la EZ',

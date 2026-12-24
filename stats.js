@@ -2,7 +2,7 @@
 'use strict';
 
 /* inizioSett è in app.js */
-function ultimeSettimane(n) { const out = [], s0 = inizioSett(Date.now()); for (let i = n - 1; i >= 0; i--) out.push(s0 - i * 7 * 86400000); return out; }
+function ultimeSettimane(n) { const out = [], s0 = inizioSett(Date.now()); for (let i = n - 1; i >= 0; i--) out.push(inizioSett(s0 - i * 7 * 86400000 + 43200000)); return out; }   // +12 h: il cambio dell'ora non sposta il lunedì
 function forzaStimata(serie) { return Math.max(...serie.map(x => x.kg * (1 + x.rip / 30))); }
 
 function barre(vals, etich, fmt = v => v, colore = 'var(--blu)') {
@@ -57,8 +57,9 @@ function vStats() {
   // totali
   const ore = st.reduce((a, r) => a + (r.fine - r.inizio), 0) / 3600000;
   const kg = st.reduce((a, r) => a + analisi(r).volume, 0);
-  const sett = ultimeSettimane(52).map(s0 => st.filter(r => r.inizio >= s0 && r.inizio < s0 + 7 * 86400000).length);
-  let filotto = 0; for (let i = sett.length - (sett[sett.length - 1] >= 2 ? 1 : 2); i >= 0 && sett[i] >= 2; i--) filotto++;
+  const sett = ultimeSettimane(52).map(s0 => ({ n: st.filter(r => r.inizio >= s0 && r.inizio < s0 + 7 * 86400000).length, chiusa: GRADO.settChiusa(dati, s0) }));
+  // la settimana in corso e quelle con la palestra chiusa non rompono la serie
+  let filotto = 0; for (let i = sett.length - 1; i >= 0; i--) { if (sett[i].n >= 2) filotto++; else if (i < sett.length - 1 && !sett[i].chiusa) break; }
   h += `<div class="stat-riga"><div class="stat"><b class="num">${st.length}</b><small>allenamenti</small></div>
     <div class="stat"><b class="num">${ore.toFixed(1).replace('.', ',')}</b><small>ore in palestra</small></div>
     <div class="stat"><b class="num">${kg >= 10000 ? (kg / 1000).toFixed(1).replace('.', ',') + ' t' : Math.round(kg)}</b><small>kg sollevati</small></div></div>
@@ -68,7 +69,7 @@ function vStats() {
   // frequenza e volume per settimana
   const s8 = ultimeSettimane(8), et8 = s8.map(t => { const d = new Date(t); return d.getDate() + '/' + (d.getMonth() + 1); });
   const nPer = s8.map(s0 => st.filter(r => r.inizio >= s0 && r.inizio < s0 + 7 * 86400000));
-  h += `<div class="carta grafico"><h2>Allenamenti a settimana</h2><div class="tenue piccolo">Obiettivo 3–4. Settimane che iniziano il lunedì.</div>${barre(nPer.map(x => x.length), et8)}</div>`;
+  h += `<div class="carta grafico"><h2>Allenamenti a settimana</h2><div class="tenue piccolo">Obiettivo ${GRADO.obiettivoSett(dati, inizioSettimana())}. Settimane che iniziano il lunedì.</div>${barre(nPer.map(x => x.length), et8)}</div>`;
   h += `<div class="carta grafico"><h2>Kg sollevati a settimana</h2>${barre(nPer.map(x => Math.round(x.reduce((a, r) => a + analisi(r).volume, 0))), et8, v => v >= 1000 ? (v / 1000).toFixed(1) + 't' : v)}</div>`;
 
   // serie per gruppo muscolare
